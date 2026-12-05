@@ -1,6 +1,6 @@
 name = "moonbitstack/moonsqlite"
 
-version = "0.4.2"
+version = "0.4.3"
 
 readme = "README.md"
 
@@ -32,8 +32,8 @@ description = "SQLite for moondb: the vendored amalgamation on native, SQLite's 
 preferred_target = "native"
 
 import {
-  "moonbitstack/moondb@0.3.2",
-  "moonbitlang/async@0.22.5",
+  "moonbitstack/moondb@0.3.3",
+  "moonbitlang/async@0.22.11",
 }
 
 source = "src"

@@ -10,3 +10,9 @@ import {
   "moonbitstack/moondb",
   "moonbitstack/moonpool",
 }
+
+// Work around upstream moonc v1.0.0-rc1 + moonbitlang/async@0.22.11 wasm-gc scheduler global type mismatch.
+
+options(
+  targets: { "apool_wbtest.mbt": [ "native", "wasm", "js" ] },
+)
