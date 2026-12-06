@@ -1,1 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><title>moondb</title><path d="M59.00 32.00L45.50 55.38L18.50 55.38L5.00 32.00L18.50 8.62L45.50 8.62Z" fill="none" stroke="#6b6f78" stroke-width="4.2" stroke-linejoin="round"/><g fill="#CF5B23"><path d="M20.5 27a11.5 11.5 0 0 1 23 0Z"/><rect x="20.5" y="29.6" width="23" height="5" rx="1.2"/><path d="M20.5 37.2h23a11.5 11.5 0 0 1-23 0Z"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>moondb</title>
+  <style>
+    .db-hex { stroke: #4b5563; fill: #f9fafb; }
+    .db-fill { fill: #cf5b23; }
+    .db-hi { fill: #ea7c47; }
+    @media (prefers-color-scheme: dark) {
+      .db-hex { stroke: #9ca3af; fill: #181a1f; }
+    }
+  </style>
+  <polygon class="db-hex" points="32,6 55,19 55,45 32,58 9,45 9,19" stroke-width="3.2" stroke-linejoin="round"/>
+  <path class="db-fill" d="M20 24v16c0 3 5.4 5.2 12 5.2s12-2.2 12-5.2V24z"/>
+  <ellipse class="db-hi" cx="32" cy="24" rx="12" ry="4.8"/>
+  <path d="M20 32c0 2.8 5.4 5 12 5s12-2.2 12-5M20 39c0 2.6 5.4 4.6 12 4.6s12-2 12-4.6" fill="none" stroke="#fff7ed" stroke-width="1.8" stroke-opacity="0.85"/>
+</svg>
