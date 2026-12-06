@@ -1,3 +1,4 @@
+try { if (performance.getEntriesByType?.("navigation")?.[0]?.type === "reload") sessionStorage.removeItem("moondb-theme"); } catch {}
 // moondb · shared runtime — the theme twin and the at-top scroll thumb (docs.md)
 (function () {
   "use strict";
@@ -16,12 +17,12 @@
 
   function apply(theme, remember) {
     root.setAttribute("data-theme", theme);
-    if (remember) { try { localStorage.setItem(KEY, theme); } catch (e) {} }
+    if (remember) { try { sessionStorage.setItem(KEY, theme); } catch (e) {} }
     paint();
   }
 
   var saved = null;
-  try { saved = localStorage.getItem(KEY); } catch (e) {}
+  try { saved = sessionStorage.getItem(KEY); } catch (e) {}
   if (!saved) {
     saved = (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)
       ? "dark" : "light";
