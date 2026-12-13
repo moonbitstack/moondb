@@ -171,3 +171,62 @@ test "a type of the program's own plugs in through the two traits" {
   }
   assert_eq(refused, "TypeError: column 1 is text without an @, not Email")
 }
+
+///|
+test "moondate Date, Moment, and Span round-trip through Value" {
+  let d = @moondate.Date::new(2026, 12, 13)
+  let dv = @moondb.ToValue::to_value(d)
+  assert_eq(dv, Time("2026-12-13"))
+  assert_eq(decode(dv), Ok(d))
+  assert_eq(decode(Text("2026-12-13T10:15:30Z")), Ok(d))
+  let bad_d : Result[@moondate.Date, String] = decode(Text("not-a-date"))
+  assert_true(bad_d is Err(_))
+
+  let m = @moondate.parse("2026-12-13T10:15:30Z")
+  let mv = @moondb.ToValue::to_value(m)
+  assert_eq(decode(mv), Ok(m))
+  let bad_m : Result[@moondate.Moment, String] = decode(Int(1))
+  assert_eq(bad_m, Err("TypeError: Int, not Time/Text Moment"))
+
+  let sp = @moondate.Span::new(nanos=123456L)
+  let sv = @moondb.ToValue::to_value(sp)
+  assert_eq(sv, Int64(123456L))
+  assert_eq(decode(sv), Ok(sp))
+  assert_eq(decode(Int(42)), Ok(@moondate.Span::new(nanos=42L)))
+}
+
+///|
+test "moonnum Dec, Fixed, and BigInt convert cleanly through Numeric" {
+  let dec_val = @dec.Dec::parse("123.45")
+  assert_eq(@moondb.ToValue::to_value(dec_val), Numeric("123.45"))
+  let d1 : @dec.Dec = @moondb.FromValue::from_value(Numeric("123.45"))
+  assert_true(d1 == dec_val)
+  let d2 : @dec.Dec = @moondb.FromValue::from_value(Int(7))
+  assert_true(d2 == @dec.Dec::of_int(7))
+  let d3 : @dec.Dec = @moondb.FromValue::from_value(Int64(99L))
+  assert_true(d3 == @dec.Dec::parse("99"))
+  let bad_dec : Result[@dec.Dec, String] = decode(Text("abc"))
+  assert_true(bad_dec is Err(_))
+
+  let fixed_val = @moonnum.Fixed::of_int(12, 2)
+  assert_eq(
+    @moondb.ToValue::to_value(fixed_val),
+    Numeric(fixed_val.to_string()),
+  )
+
+  let big = @moonnum.parse_int("12345678901234567890")
+  assert_eq(@moondb.ToValue::to_value(big), Numeric("12345678901234567890"))
+  assert_eq(decode(Numeric("12345678901234567890")), Ok(big))
+  assert_eq(decode(Int(5)), Ok(@bigint.BigInt::from_int(5)))
+}
+
+///|
+test "moonuuid Uuid round-trips through Uuid, Blob, and Text" {
+  let u = @moonuuid.parse("550e8400-e29b-41d4-a716-446655440000")
+  let uv = @moondb.ToValue::to_value(u)
+  assert_eq(decode(uv), Ok(u))
+  assert_eq(decode(Text("550e8400-e29b-41d4-a716-446655440000")), Ok(u))
+  assert_eq(decode(Blob(u.bytes())), Ok(u))
+  let bad_u : Result[@moonuuid.Uuid, String] = decode(Text("bad-uuid"))
+  assert_true(bad_u is Err(_))
+}

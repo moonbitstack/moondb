@@ -207,3 +207,32 @@ pub impl Show for DbError with fn output(self : DbError, logger : &Logger) -> Un
 
 ///|
 pub extend DbError with Show::{output}
+
+///|
+pub impl @moonward.ErrorClassified for DbError with fn error_class(self) {
+  match self {
+    ConnectError(_) | Closed => @moonward.Broken
+    Server(d) =>
+      match d.kind {
+        Operational =>
+          match d.sqlstate {
+            Some(st) =>
+              if st.has_prefix("40") ||
+                st.has_prefix("53") ||
+                st.has_prefix("54") {
+                @moonward.Exceeded
+              } else {
+                @moonward.Broken
+              }
+            None => @moonward.Broken
+          }
+        Internal => @moonward.Broken
+        Interface | Database | Data | Integrity | Programming | NotSupported =>
+          @moonward.Refused
+      }
+    TypeError(_) | QueryError(_) => @moonward.Refused
+  }
+}
+
+///|
+pub extend DbError with @moonward.ErrorClassified::{error_class}

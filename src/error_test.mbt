@@ -92,3 +92,87 @@ test "classify_sqlstate maps the standard classes" {
   assert_eq(@moondb.classify_sqlstate(""), @moondb.Database)
   assert_eq(@moondb.classify_sqlstate("ZZ999"), @moondb.Database)
 }
+
+///|
+test "DbError implements moonward ErrorClassified across all variants" {
+  assert_eq(
+    @moonward.ErrorClassified::error_class(
+      (@moondb.ConnectError("down") : @moondb.DbError),
+    ),
+    @moonward.Broken,
+  )
+  assert_eq(
+    @moonward.ErrorClassified::error_class((@moondb.Closed : @moondb.DbError)),
+    @moonward.Broken,
+  )
+  assert_eq(
+    @moonward.ErrorClassified::error_class(
+      (@moondb.TypeError("bad") : @moondb.DbError),
+    ),
+    @moonward.Refused,
+  )
+  assert_eq(
+    @moonward.ErrorClassified::error_class(
+      (@moondb.QueryError("bad") : @moondb.DbError),
+    ),
+    @moonward.Refused,
+  )
+
+  let mk_server = (kind : @moondb.ErrorKind, st : String?) => {
+    @moondb.Server(@moondb.ServerDetail::{
+      kind,
+      sqlstate: st,
+      code: None,
+      message: "err",
+      detail: None,
+      hint: None,
+      severity: None,
+    })
+  }
+  assert_eq(
+    @moonward.ErrorClassified::error_class(
+      mk_server(@moondb.Operational, Some("40001")),
+    ),
+    @moonward.Exceeded,
+  )
+  assert_eq(
+    @moonward.ErrorClassified::error_class(
+      mk_server(@moondb.Operational, Some("53300")),
+    ),
+    @moonward.Exceeded,
+  )
+  assert_eq(
+    @moonward.ErrorClassified::error_class(
+      mk_server(@moondb.Operational, Some("54000")),
+    ),
+    @moonward.Exceeded,
+  )
+  assert_eq(
+    @moonward.ErrorClassified::error_class(
+      mk_server(@moondb.Operational, Some("08006")),
+    ),
+    @moonward.Broken,
+  )
+  assert_eq(
+    @moonward.ErrorClassified::error_class(mk_server(@moondb.Operational, None)),
+    @moonward.Broken,
+  )
+  assert_eq(
+    @moonward.ErrorClassified::error_class(
+      mk_server(@moondb.Internal, Some("XX000")),
+    ),
+    @moonward.Broken,
+  )
+  assert_eq(
+    @moonward.ErrorClassified::error_class(
+      mk_server(@moondb.Integrity, Some("23505")),
+    ),
+    @moonward.Refused,
+  )
+  assert_eq(
+    @moonward.ErrorClassified::error_class(
+      mk_server(@moondb.Programming, Some("42P01")),
+    ),
+    @moonward.Refused,
+  )
+}

@@ -33,7 +33,7 @@
     <div class="doc-grid">
       <aside class="side">
         <div class="grp">Packages</div>
-        <a href="#moondb">moondb<span class="n">128</span></a>
+        <a href="#moondb">moondb<span class="n">156</span></a>
 <a href="#pool">pool<span class="n">16</span></a>
 <a href="#apool">apool<span class="n">17</span></a>
 <a href="#blocking">blocking<span class="n">28</span></a>
@@ -53,12 +53,12 @@
         <section class="hero" style="padding-top:var(--s5)">
           <p class="folio">API · generated</p>
           <h1 style="font-size:clamp(30px,4vw,46px)">The interface</h1>
-          <p class="lede">522 declarations across 14 packages — the contract and the three drivers that ratify it — read out of <code class="inline">pkg.generated.mbti</code> and described from the <code class="inline">///</code> docs in the sources.</p>
+          <p class="lede">550 declarations across 14 packages — the contract and the three drivers that ratify it — read out of <code class="inline">pkg.generated.mbti</code> and described from the <code class="inline">///</code> docs in the sources.</p>
         </section>
 <section class="section first" id="moondb">
 <p class="folio">moonbitstack/moondb</p>
 <h2>moondb</h2>
-<h3>Types <span class="count">28</span></h3>
+<h3>Types <span class="count">31</span></h3>
 <div class="entry"><pre class="signature">pub struct ArrayCursor {
   rows : Array[Row]
   mut pos : Int32
@@ -156,6 +156,16 @@ tx.driver().execute("INSERT INTO hero VALUES ($1, $2)", [Int(1), Text("Nova")])
   Duckdb
   Sqlserver
 }</pre></div>
+<div class="entry"><pre class="signature">pub(all) struct DialectSpec {
+  name : String
+  placeholder_style : PlaceholderStyle
+  ident_quote_open : String
+  ident_quote_close : String
+  supports_returning : Bool
+  supports_upsert : Bool
+  supports_transactions : Bool
+  supports_savepoints : Bool
+}</pre></div>
 <div class="entry"><pre class="signature">pub(open) trait Driver {
   fn execute(Self, String, Array[Value]) -&gt; ExecResult raise DbError
   fn query(Self, String, Array[Value]) -&gt; Array[Row] raise DbError
@@ -169,6 +179,9 @@ tx.driver().execute("INSERT INTO hero VALUES ($1, $2)", [Int(1), Text("Nova")])
   fn dialect(Self) -&gt; Dialect = _
   fn capabilities(Self) -&gt; Capabilities = _
 }</pre><div class="doc"><p>The contract every database backend implements and every query layer is written against — the seam moondb exists to define. Reduced to the smallest set of operations a relational backend must offer.</p><p>## The binding contract</p><p><code class="inline">execute</code> and <code class="inline">query</code> both take <code class="inline">(sql, params)</code>. <code class="inline">sql</code> carries **positional placeholders** and <code class="inline">params</code> supplies one <code class="inline">Value</code> per placeholder, in order. A driver is expected to bind values out-of-band rather than interpolate them into the SQL text. A driver that cannot — the MySQL text protocol has no out-of-band binding until prepared statements land — has to escape for the server's actual <code class="inline">sql_mode</code>, and must say so in its own documentation.</p><p>The placeholder token itself is dialect-specific and chosen by the driver (SQLite/MySQL use <code class="inline">?</code>, PostgreSQL uses <code class="inline">$1</code>, <code class="inline">$2</code>, …); a query layer that emits SQL for a given backend uses that backend's token. moondb fixes the <em>calling convention</em> (ordered params array), not the spelling.</p><p>* <code class="inline">execute</code> runs a statement that returns no rows (INSERT/UPDATE/DELETE/DDL) and reports an <code class="inline">ExecResult</code>. * <code class="inline">query</code> runs a statement that returns rows and materialises every <code class="inline">Row</code>. * <code class="inline">begin</code> / <code class="inline">commit</code> / <code class="inline">rollback</code> bracket an explicit transaction. Nesting (savepoints), isolation levels, and read-only hints are driver concerns layered on top; the base contract is the three flat operations. * <code class="inline">close</code> releases the connection. It does not raise: closing is best-effort and idempotent.</p><p>This trait is <code class="inline">pub(open)</code> so out-of-tree drivers (moonsqlite, moonpostgres, moonmysql, …) can implement it.</p></div></div>
+<div class="entry"><pre class="signature">pub struct DriverRegistry {
+  // private fields
+}</pre><div class="doc"><p>Open DSN scheme registry allowing synchronous and asynchronous drivers (including third-party drivers) to register <code class="inline">scheme://...</code> openers.</p></div></div>
 <div class="entry"><pre class="signature">pub(all) enum ErrorKind {
   Interface
   Database
@@ -213,6 +226,13 @@ let m = @moondb.rewrite_named(
 )
 assert_eq(m.sql, "SELECT * FROM hero WHERE id = ?")
 }</code></pre></div></div>
+<div class="entry"><pre class="signature">pub(all) enum PlaceholderStyle {
+  Question
+  Dollar
+  AtP
+  Colon
+  Custom(String)
+}</pre></div>
 <div class="entry"><pre class="signature">pub(open) trait QueryExecutor {
   fn execute(Self, String, Array[Value]) -&gt; ExecResult raise DbError
   fn query(Self, String, Array[Value]) -&gt; Array[Row] raise DbError
@@ -300,7 +320,7 @@ assert_eq(db.row_count(), 1)
   Json(String)
   Array(Array[Value])
 }</pre><div class="doc"><p>The dialect-neutral value type this driver binds and decodes. Aliased so the wire code reads <code class="inline">Value</code> rather than <code class="inline">@moondb.Value</code> throughout; the enum constructors (<code class="inline">Int</code>, <code class="inline">Text</code>, …) are still spelled <code class="inline">@moondb.Int</code> where a value is built.</p></div></div>
-<h3>Functions &amp; methods <span class="count">100</span></h3>
+<h3>Functions &amp; methods <span class="count">125</span></h3>
 <div class="entry"><pre class="signature">pub fn ArrayCursor::close(Self) -&gt; Unit</pre><div class="doc"><p><code class="inline">Cursor</code>'s <code class="inline">close</code>, callable on the value directly.</p></div></div>
 <div class="entry"><pre class="signature">pub fn ArrayCursor::new(Array[Row]) -&gt; Self</pre><div class="doc"><p>A cursor positioned before the first of <code class="inline">rows</code>.</p></div></div>
 <div class="entry"><pre class="signature">pub fn ArrayCursor::next(Self) -&gt; Row? raise DbError</pre><div class="doc"><p><code class="inline">Cursor</code>'s <code class="inline">next</code>, callable on the value directly.</p></div></div>
@@ -324,15 +344,32 @@ assert_eq(db.row_count(), 1)
 <div class="entry"><pre class="signature">pub fn Capabilities::for_dialect(Dialect) -&gt; Self</pre><div class="doc"><p>The capabilities of the driver moondb ships for <code class="inline">dialect</code>.</p></div></div>
 <div class="entry"><pre class="signature">pub fn Capabilities::is_for(Self, Dialect) -&gt; Bool</pre><div class="doc"><p>Whether this report describes <code class="inline">dialect</code>.</p></div></div>
 <div class="entry"><pre class="signature">pub fn classify_sqlstate(String) -&gt; ErrorKind</pre><div class="doc"><p>Classify a five-character SQLSTATE into an <code class="inline">ErrorKind</code> using the class (its first two characters), per the SQL:2016 / PostgreSQL table of class codes. Unknown, empty, or short states fall back to <code class="inline">Database</code>.</p></div></div>
+<div class="entry"><pre class="signature">pub let clickhouse_spec : DialectSpec</pre></div>
 <div class="entry"><pre class="signature">pub fn DbError::code(Self) -&gt; Int32?</pre><div class="doc"><p>The vendor error number the server reported (MySQL's errno), or <code class="inline">None</code>.</p></div></div>
+<div class="entry"><pre class="signature">pub fn DbError::error_class(Self) -&gt; @moonward.ErrorClass</pre><div class="doc"><p><code class="inline">@moonward.ErrorClassified</code>'s <code class="inline">error_class</code>, callable on the value directly.</p></div></div>
 <div class="entry"><pre class="signature">pub fn DbError::kind(Self) -&gt; ErrorKind</pre><div class="doc"><p>The failure class of any <code class="inline">DbError</code>, including the ones that carry no server response. <code class="inline">ConnectError</code> is operational (a retry may succeed); a plain <code class="inline">QueryError</code> is a generic database failure; a <code class="inline">TypeError</code> or <code class="inline">Closed</code> is interface misuse; a structured <code class="inline">Server</code> reports the class its SQLSTATE implies.</p></div></div>
 <div class="entry"><pre class="signature">pub fn DbError::sqlstate(Self) -&gt; String?</pre><div class="doc"><p>The five-character SQLSTATE the server reported, or <code class="inline">None</code> when the failure did not come from a structured server response.</p></div></div>
 <div class="entry"><pre class="signature">pub fn DbError::to_string(Self) -&gt; String</pre><div class="doc"><p>A one-line rendering of the error, e.g. <code class="inline">QueryError: no such table: hero</code> or <code class="inline">ServerError: relation "hero" does not exist [42P01]</code>.</p></div></div>
 <div class="entry"><pre class="signature">pub fn Dialect::name(Self) -&gt; String</pre><div class="doc"><p>The dialect's short name in lower case — the spelling used in configuration and in a driver's <code class="inline">Capabilities</code>.</p></div></div>
 <div class="entry"><pre class="signature">pub fn Dialect::parse(String) -&gt; Self?</pre><div class="doc"><p>Look a dialect up by its short name, ignoring case. Accepts the usual aliases (<code class="inline">postgresql</code>, <code class="inline">pg</code>, <code class="inline">mariadb</code>) because a configuration file is written by a person, not by this module.</p></div></div>
 <div class="entry"><pre class="signature">pub fn Dialect::placeholder(Self, Int32) -&gt; String</pre><div class="doc"><p>The placeholder for the <code class="inline">n</code>-th bound parameter (1-based).</p><p>PostgreSQL's extended-query protocol numbers parameters, so each one is spelled <code class="inline">$n</code>; SQLite and MySQL bind positionally and spell every one <code class="inline">?</code>. The index is ignored by the two positional dialects, which is why a builder can call this unconditionally.</p></div></div>
+<div class="entry"><pre class="signature">pub fn Dialect::spec(Self) -&gt; DialectSpec</pre><div class="doc"><p>Return the canonical open <code class="inline">DialectSpec</code> corresponding to a built-in <code class="inline">Dialect</code>.</p></div></div>
+<div class="entry"><pre class="signature">pub fn DialectSpec::by_name(String) -&gt; Self?</pre><div class="doc"><p>Look up a built-in <code class="inline">DialectSpec</code> by name or common alias.</p></div></div>
+<div class="entry"><pre class="signature">pub fn DialectSpec::custom(String, placeholder_style? : PlaceholderStyle, ident_quote_open? : String, ident_quote_close? : String, supports_returning? : Bool, supports_upsert? : Bool, supports_transactions? : Bool, supports_savepoints? : Bool) -&gt; Self</pre><div class="doc"><p>Construct a custom <code class="inline">DialectSpec</code> for a third-party or extension SQL engine.</p></div></div>
+<div class="entry"><pre class="signature">pub fn DialectSpec::placeholder(Self, Int32) -&gt; String</pre><div class="doc"><p>Format the 1-based <code class="inline">n</code>-th bound parameter placeholder for this dialect.</p></div></div>
+<div class="entry"><pre class="signature">pub fn DialectSpec::quote_ident(Self, String) -&gt; String</pre><div class="doc"><p>Quote an identifier, doubling any embedded closing quote token.</p></div></div>
 <div class="entry"><pre class="signature">pub fn drain(&amp;Cursor) -&gt; Array[Row] raise DbError</pre><div class="doc"><p>Drain a cursor into an array — the inverse of streaming, for callers that do want every row (and for asserting a cursor yields exactly what <code class="inline">query</code> would).</p></div></div>
 <div class="entry"><pre class="signature">pub async fn drain_async(&amp;AsyncCursor) -&gt; Array[Row] raise DbError</pre><div class="doc"><p>Drain an async cursor into an array — the <code class="inline">drain</code> of the async seam, for a caller that wants every row after all, and for asserting a cursor yields exactly what <code class="inline">query</code> would.</p></div></div>
+<div class="entry"><pre class="signature">pub fn DriverRegistry::async_schemes(Self) -&gt; Array[String]</pre><div class="doc"><p>Return all registered asynchronous DSN schemes.</p></div></div>
+<div class="entry"><pre class="signature">pub fn DriverRegistry::has_async(Self, String) -&gt; Bool</pre><div class="doc"><p>Whether an asynchronous opener is registered for <code class="inline">scheme</code>.</p></div></div>
+<div class="entry"><pre class="signature">pub fn DriverRegistry::has_sync(Self, String) -&gt; Bool</pre><div class="doc"><p>Whether a synchronous opener is registered for <code class="inline">scheme</code>.</p></div></div>
+<div class="entry"><pre class="signature">pub fn DriverRegistry::new() -&gt; Self</pre><div class="doc"><p>Create an empty <code class="inline">DriverRegistry</code>.</p></div></div>
+<div class="entry"><pre class="signature">pub async fn DriverRegistry::open_async(Self, String) -&gt; &amp;AsyncDriver raise DbError</pre><div class="doc"><p>Open an asynchronous <code class="inline">AsyncDriver</code> by dispatching on the DSN <code class="inline">scheme://...</code>.</p></div></div>
+<div class="entry"><pre class="signature">pub fn DriverRegistry::open_sync(Self, String) -&gt; &amp;Driver raise DbError</pre><div class="doc"><p>Open a synchronous <code class="inline">Driver</code> by dispatching on the DSN <code class="inline">scheme://...</code>.</p></div></div>
+<div class="entry"><pre class="signature">pub fn DriverRegistry::register_async(Self, String, async (String) -&gt; &amp;AsyncDriver raise DbError) -&gt; Unit</pre><div class="doc"><p>Register an asynchronous <code class="inline">AsyncDriver</code> opener for a DSN <code class="inline">scheme</code> (case-insensitive).</p></div></div>
+<div class="entry"><pre class="signature">pub fn DriverRegistry::register_sync(Self, String, (String) -&gt; &amp;Driver raise DbError) -&gt; Unit</pre><div class="doc"><p>Register a synchronous <code class="inline">Driver</code> opener for a DSN <code class="inline">scheme</code> (case-insensitive).</p></div></div>
+<div class="entry"><pre class="signature">pub fn DriverRegistry::sync_schemes(Self) -&gt; Array[String]</pre><div class="doc"><p>Return all registered synchronous DSN schemes.</p></div></div>
+<div class="entry"><pre class="signature">pub let duckdb_spec : DialectSpec</pre></div>
 <div class="entry"><pre class="signature">pub fn ErrorKind::to_string(Self) -&gt; String</pre><div class="doc"><p>The lowercase name of the class, for logs and test output.</p></div></div>
 <div class="entry"><pre class="signature">pub fn[T : Driver] Executor::capabilities(Self[T]) -&gt; Capabilities</pre><div class="doc"><p>What the driver underneath can do beyond the base contract.</p></div></div>
 <div class="entry"><pre class="signature">pub fn[T : Driver] Executor::dialect(Self[T]) -&gt; Dialect</pre><div class="doc"><p>The SQL dialect of the driver underneath.</p></div></div>
@@ -356,10 +393,16 @@ assert_eq(db.row_count(), 1)
 <div class="entry"><pre class="signature">pub fn MockDriver::query_stream(Self, String, Array[Value]) -&gt; &amp;Cursor raise DbError</pre><div class="doc"><p><code class="inline">Driver</code>'s <code class="inline">query_stream</code>, callable on the value directly.</p></div></div>
 <div class="entry"><pre class="signature">pub fn MockDriver::rollback(Self) -&gt; Unit raise DbError</pre><div class="doc"><p><code class="inline">Driver</code>'s <code class="inline">rollback</code>, callable on the value directly.</p></div></div>
 <div class="entry"><pre class="signature">pub fn MockDriver::row_count(Self) -&gt; Int32</pre><div class="doc"><p>How many rows the store currently holds. A test-facing helper, not part of the <code class="inline">Driver</code> contract.</p></div></div>
+<div class="entry"><pre class="signature">pub let mysql_spec : DialectSpec</pre></div>
 <div class="entry"><pre class="signature">pub fn Named::arity(Self) -&gt; Int32</pre><div class="doc"><p>How many values the statement binds.</p></div></div>
 <div class="entry"><pre class="signature">pub fn Named::bind(Self, Map[String, Value]) -&gt; Array[Value] raise DbError</pre><div class="doc"><p>Turn a name-keyed argument map into the positional array the statement binds. A missing name raises a <code class="inline">TypeError</code> naming the parameter; a key the statement never mentions raises one too, so a typo in a repository method is caught at the call rather than silently ignored.</p></div></div>
 <div class="entry"><pre class="signature">pub fn Named::is_named(Self) -&gt; Bool</pre><div class="doc"><p>Whether the statement takes named parameters at all.</p></div></div>
 <div class="entry"><pre class="signature">pub fn Named::names(Self) -&gt; Array[String]</pre><div class="doc"><p>The distinct parameter names, in first-use order.</p></div></div>
+<div class="entry"><pre class="signature">pub fn open(String) -&gt; &amp;Driver raise DbError</pre><div class="doc"><p>Open a synchronous driver using the default global DSN registry.</p></div></div>
+<div class="entry"><pre class="signature">pub async fn open_async(String) -&gt; &amp;AsyncDriver raise DbError</pre><div class="doc"><p>Open an asynchronous driver using the default global DSN registry.</p></div></div>
+<div class="entry"><pre class="signature">pub let postgres_spec : DialectSpec</pre></div>
+<div class="entry"><pre class="signature">pub fn register_async_driver(String, async (String) -&gt; &amp;AsyncDriver raise DbError) -&gt; Unit</pre><div class="doc"><p>Register an asynchronous driver on the default global DSN registry.</p></div></div>
+<div class="entry"><pre class="signature">pub fn register_driver(String, (String) -&gt; &amp;Driver raise DbError) -&gt; Unit</pre><div class="doc"><p>Register a synchronous driver on the default global DSN registry.</p></div></div>
 <div class="entry"><pre class="signature">pub fn rewrite_named(String, Dialect) -&gt; Named raise DbError</pre><div class="doc"><p>Rewrite <code class="inline">:name</code> parameters in <code class="inline">sql</code> into <code class="inline">dialect</code>'s positional spelling.</p><p>A statement may use either <code class="inline">:name</code> or positional <code class="inline">?</code>, never both; mixing them raises a <code class="inline">QueryError</code> naming the offset, because the two conventions disagree about what the caller's array means.</p></div></div>
 <div class="entry"><pre class="signature">pub fn Row::array(Self, Int32) -&gt; Array[Value] raise DbError</pre><div class="doc"><p>Read column <code class="inline">idx</code> as an SQL array. Raises <code class="inline">TypeError</code> unless the cell is <code class="inline">Array</code>.</p></div></div>
 <div class="entry"><pre class="signature">pub fn Row::array_by(Self, String) -&gt; Array[Value] raise DbError</pre><div class="doc"><p>Read the column named <code class="inline">name</code> as an SQL array.</p></div></div>
@@ -391,6 +434,8 @@ assert_eq(db.row_count(), 1)
 <div class="entry"><pre class="signature">pub fn Row::uuid(Self, Int32) -&gt; Bytes raise DbError</pre><div class="doc"><p>Read column <code class="inline">idx</code> as the raw bytes of a UUID. Raises <code class="inline">TypeError</code> unless the cell is <code class="inline">Uuid</code>.</p></div></div>
 <div class="entry"><pre class="signature">pub fn Row::uuid_by(Self, String) -&gt; Bytes raise DbError</pre><div class="doc"><p>Read the column named <code class="inline">name</code> as UUID bytes.</p></div></div>
 <div class="entry"><pre class="signature">pub fn Row::width(Self) -&gt; Int32</pre><div class="doc"><p>The number of columns in the row.</p></div></div>
+<div class="entry"><pre class="signature">pub let sqlite_spec : DialectSpec</pre></div>
+<div class="entry"><pre class="signature">pub let sqlserver_spec : DialectSpec</pre></div>
 <div class="entry"><pre class="signature">pub fn[T] Txn::depth(Self[T]) -&gt; Int32</pre><div class="doc"><p>How many bodies are currently open, zero when none is.</p></div></div>
 <div class="entry"><pre class="signature">pub fn[T] Txn::driver(Self[T]) -&gt; T</pre><div class="doc"><p>The connection this handle opens transactions on.</p></div></div>
 <div class="entry"><pre class="signature">pub fn[T] Txn::is_open(Self[T]) -&gt; Bool</pre><div class="doc"><p>Whether a body is currently open.</p></div></div>

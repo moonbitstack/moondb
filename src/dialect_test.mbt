@@ -67,3 +67,57 @@ test "the mock driver reports the positional dialect" {
   assert_eq(db.dialect(), @moondb.Dialect::Sqlite)
   assert_true(db.capabilities().savepoints)
 }
+
+///|
+test "Dialect::spec and DialectSpec::by_name cover all built-in dialects" {
+  let pg = @moondb.Dialect::Postgres.spec()
+  assert_eq(pg.name, "postgres")
+  assert_eq(pg.placeholder(3), "$3")
+  assert_eq(pg.quote_ident("user"), "\"user\"")
+  assert_true(pg.supports_returning)
+  assert_true(pg.supports_savepoints)
+
+  let my = @moondb.Dialect::Mysql.spec()
+  assert_eq(my.placeholder(2), "?")
+  assert_eq(my.quote_ident("col`name"), "`col``name`")
+  assert_false(my.supports_returning)
+
+  let ms = @moondb.Dialect::Sqlserver.spec()
+  assert_eq(ms.placeholder(4), "@p4")
+  assert_eq(ms.quote_ident("a]b"), "[a]]b]")
+
+  assert_eq(@moondb.DialectSpec::by_name("pg"), Some(pg))
+  assert_eq(
+    @moondb.DialectSpec::by_name("ch"),
+    Some(@moondb.Dialect::Clickhouse.spec()),
+  )
+  assert_eq(
+    @moondb.DialectSpec::by_name("duckdb"),
+    Some(@moondb.Dialect::Duckdb.spec()),
+  )
+  assert_eq(@moondb.DialectSpec::by_name("unknown"), None)
+}
+
+///|
+test "DialectSpec::custom supports Colon, Custom, and unquoted identifiers" {
+  let ora = @moondb.DialectSpec::custom(
+    "oracle",
+    placeholder_style=@moondb.Colon,
+    ident_quote_open="\"",
+    ident_quote_close="\"",
+    supports_returning=true,
+    supports_upsert=false,
+  )
+  assert_eq(ora.placeholder(1), ":1")
+  assert_eq(ora.quote_ident("emp"), "\"emp\"")
+  assert_false(ora.supports_upsert)
+
+  let custom = @moondb.DialectSpec::custom(
+    "custom",
+    placeholder_style=@moondb.Custom("$param_"),
+    ident_quote_open="",
+    ident_quote_close="",
+  )
+  assert_eq(custom.placeholder(5), "$param_5")
+  assert_eq(custom.quote_ident("plain"), "plain")
+}

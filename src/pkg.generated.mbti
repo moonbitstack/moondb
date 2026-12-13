@@ -2,17 +2,43 @@
 package "moonbitstack/moondb"
 
 import {
+  "moonbitlang/core/bigint",
   "moonbitlang/core/debug",
+  "moonbitstack/moondate",
+  "moonbitstack/moonnum",
+  "moonbitstack/moonnum/dec",
+  "moonbitstack/moonuuid",
+  "moonbitstack/moonward",
 }
 
 // Values
 pub fn classify_sqlstate(String) -> ErrorKind
 
+pub let clickhouse_spec : DialectSpec
+
 pub fn drain(&Cursor) -> Array[Row] raise DbError
 
 pub async fn drain_async(&AsyncCursor) -> Array[Row] raise DbError
 
+pub let duckdb_spec : DialectSpec
+
+pub let mysql_spec : DialectSpec
+
+pub fn open(String) -> &Driver raise DbError
+
+pub async fn open_async(String) -> &AsyncDriver raise DbError
+
+pub let postgres_spec : DialectSpec
+
+pub fn register_async_driver(String, async (String) -> &AsyncDriver raise DbError) -> Unit
+
+pub fn register_driver(String, (String) -> &Driver raise DbError) -> Unit
+
 pub fn rewrite_named(String, Dialect) -> Named raise DbError
+
+pub let sqlite_spec : DialectSpec
+
+pub let sqlserver_spec : DialectSpec
 
 // Errors
 pub(all) suberror DbError {
@@ -23,11 +49,13 @@ pub(all) suberror DbError {
   Server(ServerDetail)
 }
 pub fn DbError::code(Self) -> Int32?
+pub fn DbError::error_class(Self) -> @moonward.ErrorClass
 pub fn DbError::kind(Self) -> ErrorKind
 pub fn DbError::output(Self, &Logger) -> Unit
 pub fn DbError::sqlstate(Self) -> String?
 pub fn DbError::to_string(Self) -> String
 pub impl Show for DbError
+pub impl @moonward.ErrorClassified for DbError
 
 // Types and methods
 pub struct ArrayCursor {
@@ -119,7 +147,40 @@ pub fn Dialect::name(Self) -> String
 pub fn Dialect::not_equal(Self, Self) -> Bool
 pub fn Dialect::parse(String) -> Self?
 pub fn Dialect::placeholder(Self, Int32) -> String
+pub fn Dialect::spec(Self) -> DialectSpec
 pub fn Dialect::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DialectSpec {
+  name : String
+  placeholder_style : PlaceholderStyle
+  ident_quote_open : String
+  ident_quote_close : String
+  supports_returning : Bool
+  supports_upsert : Bool
+  supports_transactions : Bool
+  supports_savepoints : Bool
+}
+pub fn DialectSpec::by_name(String) -> Self?
+pub fn DialectSpec::custom(String, placeholder_style? : PlaceholderStyle, ident_quote_open? : String, ident_quote_close? : String, supports_returning? : Bool, supports_upsert? : Bool, supports_transactions? : Bool, supports_savepoints? : Bool) -> Self
+pub fn DialectSpec::equal(Self, Self) -> Bool
+pub fn DialectSpec::not_equal(Self, Self) -> Bool
+pub fn DialectSpec::placeholder(Self, Int32) -> String
+pub fn DialectSpec::quote_ident(Self, String) -> String
+pub fn DialectSpec::to_repr(Self) -> @debug.Repr
+
+pub struct DriverRegistry {
+  // private fields
+}
+pub fn DriverRegistry::async_schemes(Self) -> Array[String]
+pub fn DriverRegistry::has_async(Self, String) -> Bool
+pub fn DriverRegistry::has_sync(Self, String) -> Bool
+pub fn DriverRegistry::new() -> Self
+pub async fn DriverRegistry::open_async(Self, String) -> &AsyncDriver raise DbError
+pub fn DriverRegistry::open_sync(Self, String) -> &Driver raise DbError
+pub fn DriverRegistry::register_async(Self, String, async (String) -> &AsyncDriver raise DbError) -> Unit
+pub fn DriverRegistry::register_sync(Self, String, (String) -> &Driver raise DbError) -> Unit
+pub fn DriverRegistry::sync_schemes(Self) -> Array[String]
 
 #derive(Eq, @debug.Debug)
 pub(all) enum ErrorKind {
@@ -189,6 +250,18 @@ pub fn Named::arity(Self) -> Int32
 pub fn Named::bind(Self, Map[String, Value]) -> Array[Value] raise DbError
 pub fn Named::is_named(Self) -> Bool
 pub fn Named::names(Self) -> Array[String]
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PlaceholderStyle {
+  Question
+  Dollar
+  AtP
+  Colon
+  Custom(String)
+}
+pub fn PlaceholderStyle::equal(Self, Self) -> Bool
+pub fn PlaceholderStyle::not_equal(Self, Self) -> Bool
+pub fn PlaceholderStyle::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Row {
@@ -348,7 +421,13 @@ pub impl FromValue for Double
 pub impl FromValue for String
 pub impl[T : FromValue] FromValue for T?
 pub impl FromValue for Bytes
+pub impl FromValue for @bigint.BigInt
 pub impl FromValue for Array[Value]
+pub impl FromValue for @moondate.Date
+pub impl FromValue for @moondate.Moment
+pub impl FromValue for @moondate.Span
+pub impl FromValue for @dec.Dec
+pub impl FromValue for @moonuuid.Uuid
 
 pub(open) trait QueryExecutor {
   fn execute(Self, String, Array[Value]) -> ExecResult raise DbError
@@ -379,4 +458,11 @@ pub impl ToValue for Double
 pub impl ToValue for String
 pub impl[T : ToValue] ToValue for T?
 pub impl ToValue for Bytes
+pub impl ToValue for @bigint.BigInt
 pub impl ToValue for Array[Value]
+pub impl ToValue for @moondate.Date
+pub impl ToValue for @moondate.Moment
+pub impl ToValue for @moondate.Span
+pub impl ToValue for @moonnum.Fixed
+pub impl ToValue for @dec.Dec
+pub impl ToValue for @moonuuid.Uuid

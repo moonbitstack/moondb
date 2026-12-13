@@ -150,3 +150,145 @@ pub impl[T : FromValue] FromValue for T? with fn from_value(v) {
     v => Some(T::from_value(v))
   }
 }
+
+///|
+fn parse_digits(s : StringView) -> Int32 raise DbError {
+  if s.length() == 0 {
+    raise TypeError("empty date component")
+  }
+  let mut acc : Int32 = 0
+  for i = 0; i < s.length(); i = i + 1 {
+    let ch = s[i]
+    if ch < '0' || ch > '9' {
+      raise TypeError("invalid date digit")
+    }
+    acc = acc * 10 + (ch.to_int() - '0'.to_int())
+  }
+  acc
+}
+
+///|
+fn parse_date_str(s : String) -> @moondate.Date raise DbError {
+  if s.length() == 10 && s[4] == '-' && s[7] == '-' {
+    let y = parse_digits(s[:4])
+    let m = parse_digits(s[5:7])
+    let d = parse_digits(s[8:10])
+    return @moondate.Date::new(y, m, d) catch {
+      _ => raise TypeError("invalid Date: " + s)
+    }
+  }
+  let mom = @moondate.parse(s) catch {
+    _ => raise TypeError("invalid Date: " + s)
+  }
+  match mom.date() {
+    Some(d) => d
+    None => raise TypeError("invalid Date: " + s)
+  }
+}
+
+///|
+pub impl ToValue for @moondate.Date with fn to_value(self) {
+  Time(self.to_string())
+}
+
+///|
+pub impl FromValue for @moondate.Date with fn from_value(v) {
+  match v {
+    Time(s) | Text(s) => parse_date_str(s)
+    other => raise refuse(other, "Time/Text Date")
+  }
+}
+
+///|
+pub impl ToValue for @moondate.Moment with fn to_value(self) {
+  Time(self.isoformat())
+}
+
+///|
+pub impl FromValue for @moondate.Moment with fn from_value(v) {
+  match v {
+    Time(s) | Text(s) =>
+      @moondate.parse(s) catch {
+        _ => raise TypeError("invalid Moment: " + s)
+      }
+    other => raise refuse(other, "Time/Text Moment")
+  }
+}
+
+///|
+pub impl ToValue for @moondate.Span with fn to_value(self) {
+  Int64(self.nanos)
+}
+
+///|
+pub impl FromValue for @moondate.Span with fn from_value(v) {
+  match v {
+    Int64(n) => @moondate.Span::new(nanos=n)
+    Int(n) => @moondate.Span::new(nanos=n.to_int64())
+    other => raise refuse(other, "Int64 Span")
+  }
+}
+
+///|
+pub impl ToValue for @dec.Dec with fn to_value(self) {
+  Numeric(self.to_string())
+}
+
+///|
+pub impl FromValue for @dec.Dec with fn from_value(v) {
+  match v {
+    Numeric(s) | Text(s) =>
+      @dec.Dec::parse(s) catch {
+        _ => raise TypeError("invalid Dec: " + s)
+      }
+    Int(n) => @dec.Dec::of_int(n)
+    Int64(n) =>
+      @dec.Dec::parse(n.to_string()) catch {
+        _ => raise TypeError("invalid Dec: " + n.to_string())
+      }
+    other => raise refuse(other, "Numeric/Text Dec")
+  }
+}
+
+///|
+pub impl ToValue for @moonnum.Fixed with fn to_value(self) {
+  Numeric(self.to_string())
+}
+
+///|
+pub impl ToValue for @bigint.BigInt with fn to_value(self) {
+  Numeric(self.to_string())
+}
+
+///|
+pub impl FromValue for @bigint.BigInt with fn from_value(v) {
+  match v {
+    Numeric(s) | Text(s) =>
+      @moonnum.parse_int(s) catch {
+        _ => raise TypeError("invalid BigInt: " + s)
+      }
+    Int(n) => @bigint.BigInt::from_int(n)
+    Int64(n) => @bigint.BigInt::from_int64(n)
+    other => raise refuse(other, "Numeric/Text BigInt")
+  }
+}
+
+///|
+pub impl ToValue for @moonuuid.Uuid with fn to_value(self) {
+  Uuid(self.bytes())
+}
+
+///|
+pub impl FromValue for @moonuuid.Uuid with fn from_value(v) {
+  match v {
+    Uuid(b) | Blob(b) =>
+      @moonuuid.Uuid::of_bytes(b) catch {
+        _ => raise TypeError("invalid Uuid bytes")
+      }
+    Text(s) =>
+      @moonuuid.parse(s) catch {
+        _ => raise TypeError("invalid Uuid: " + s)
+      }
+    other => raise refuse(other, "Uuid/Blob/Text")
+  }
+}
