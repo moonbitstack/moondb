@@ -161,26 +161,5 @@ fn uuid_text(bytes : Bytes) -> String {
 /// Percent-encode a value for a URL query string: everything outside the unreserved
 /// set becomes `%XX`, which is what ClickHouse's parameter parser expects.
 fn url_encode(raw : Bytes) -> String {
-  let digits = "0123456789ABCDEF"
-  let buf = Buffer()
-  for byte in raw {
-    let b = byte.to_int()
-    let unreserved = (b >= 0x41 && b <= 0x5A) ||
-      (b >= 0x61 && b <= 0x7A) ||
-      (b >= 0x30 && b <= 0x39) ||
-      b == 0x2D ||
-      b == 0x2E ||
-      b == 0x5F ||
-      b == 0x7E
-    if unreserved {
-      buf.write_byte(byte)
-    } else {
-      put(buf, "%")
-      put(buf, digits[(b >> 4) & 0xF:((b >> 4) & 0xF) + 1])
-      put(buf, digits[b & 0xF:(b & 0xF) + 1])
-    }
-  }
-  @utf8.decode(buf.to_bytes()) catch {
-    _ => ""
-  }
+  @moonurl.escape(raw[:], kind=@moonurl.Kind::Bare)
 }
