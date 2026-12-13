@@ -1,0 +1,3 @@
+predicate valid_pool_counts(active : Int, idle : Int, max_conns : Int) {
+  max_conns >= 1 && active >= 0 && idle >= 0 && active + idle <= max_conns
+}

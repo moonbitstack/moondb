@@ -317,3 +317,8 @@ fetches the pinned release.
   point. Branch on `kind()`, not on which error case the driver chose.
 - A statement handed more values than it has placeholders raises. SQLite would otherwise
   bind what it can and run the statement with fewer values than were passed.
+
+
+## Formal invariants & testing
+
+`moonbitstack/moondb/laws` verifies connection pool headroom (`pool_headroom`, `can_acquire`) and savepoint nesting depth (`savepoint_depth`) with `moon prove src/laws`. Inject `&@moondb.Driver` / `&@moondb.AsyncDriver` via `@moondi` and test against `MockDriver` with `@moontest`.
