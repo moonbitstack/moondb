@@ -1,0 +1,9 @@
+import {
+  "moonbitstack/moondb",
+  "moonbitstack/moondb/apool",
+  "moonbitstack/moondate",
+  "moonbitstack/moonnum/dec",
+  "moonbitstack/moonuuid",
+}
+
+pkgtype(kind: "executable")
