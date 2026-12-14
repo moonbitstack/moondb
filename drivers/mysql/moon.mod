@@ -1,6 +1,6 @@
 name = "moonbitstack/moonmysql"
 
-version = "0.8.4"
+version = "0.8.5"
 
 readme = "README.md"
 
@@ -37,7 +37,7 @@ import {
   "moonbitstack/moonbase@0.5.3",
   "moonbitstack/mooncrypt@0.5.3",
   "moonbitstack/mooncred@0.9.0",
-  "moonbitstack/moondb@0.4.2",
+  "moonbitstack/moondb@0.4.3",
   "moonbitstack/moonvar@0.3.3",
   "moonbitstack/moonnet@0.4.0",
   "moonbitstack/moontls@0.10.6",

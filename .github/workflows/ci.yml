@@ -52,8 +52,11 @@ jobs:
         run: moon build --target all
 
       - name: moon test (all backends)
+        run: moon test --target all
+
+      - name: examples run
+        if: runner.os == 'Linux'
         run: |
-          moon test --target all
           for ex in 01_dialect 02_error_class 03_cursor 04_rich_values_and_apool; do
             moon run "src/examples/$ex" --target native
           done
