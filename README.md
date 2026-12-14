@@ -350,6 +350,10 @@ The conformance matrix runs against real PostgreSQL, MySQL, MariaDB, CockroachDB
 moon test --target all
 ```
 
+## Conformance
+
+Every driver runs the shared `@conformance` matrix against real servers in CI (SQLite, PostgreSQL + TLS, MySQL + `caching_sha2_password`, MariaDB + Ed25519, CockroachDB, DuckDB, ClickHouse, SQL Server, openGauss, and TiDB), alongside `moon prove src/laws` for pure error/dialect invariants.
+
 ## License
 
 Apache-2.0 © Leo Cheng
