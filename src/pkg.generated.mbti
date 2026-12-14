@@ -4,6 +4,7 @@ package "moonbitstack/moondb"
 import {
   "moonbitlang/core/bigint",
   "moonbitlang/core/debug",
+  "moonbitstack/mooncsv",
   "moonbitstack/moondate",
   "moonbitstack/moonnum",
   "moonbitstack/moonnum/dec",
@@ -15,6 +16,10 @@ import {
 pub fn classify_sqlstate(String) -> ErrorKind
 
 pub let clickhouse_spec : DialectSpec
+
+pub fn copy_decode_rows(StringView, columns? : Array[String], options? : CopyOptions) -> Array[Row] raise DbError
+
+pub fn copy_encode_rows(Array[String], ArrayView[Row], options? : CopyOptions) -> String raise DbError
 
 pub fn drain(&Cursor) -> Array[Row] raise DbError
 
@@ -132,6 +137,38 @@ pub fn Capabilities::equal(Self, Self) -> Bool
 pub fn Capabilities::for_dialect(Dialect) -> Self
 pub fn Capabilities::is_for(Self, Dialect) -> Bool
 pub fn Capabilities::not_equal(Self, Self) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CopyFormat {
+  Csv
+  Tsv
+}
+pub fn CopyFormat::equal(Self, Self) -> Bool
+pub fn CopyFormat::not_equal(Self, Self) -> Bool
+pub fn CopyFormat::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CopyOptions {
+  format : CopyFormat
+  header : Bool
+  null_marker : String
+  quote : Byte
+  delimiter : Byte?
+}
+pub fn CopyOptions::csv(header? : Bool, null_marker? : String) -> Self
+pub fn CopyOptions::equal(Self, Self) -> Bool
+pub fn CopyOptions::not_equal(Self, Self) -> Bool
+pub fn CopyOptions::to_dialect(Self) -> @mooncsv.Dialect raise DbError
+pub fn CopyOptions::to_repr(Self) -> @debug.Repr
+pub fn CopyOptions::tsv(header? : Bool, null_marker? : String) -> Self
+
+pub struct CopyStreamDecoder {
+  // private fields
+}
+pub fn CopyStreamDecoder::columns(Self) -> Array[String]
+pub fn CopyStreamDecoder::finish(Self) -> Array[Row] raise DbError
+pub fn CopyStreamDecoder::new(columns? : Array[String], options? : CopyOptions) -> Self raise DbError
+pub fn CopyStreamDecoder::push(Self, BytesView) -> Array[Row] raise DbError
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Dialect {

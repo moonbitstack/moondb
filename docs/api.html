@@ -33,7 +33,7 @@
     <div class="doc-grid">
       <aside class="side">
         <div class="grp">Packages</div>
-        <a href="#moondb">moondb<span class="n">156</span></a>
+        <a href="#moondb">moondb<span class="n">168</span></a>
 <a href="#pool">pool<span class="n">16</span></a>
 <a href="#apool">apool<span class="n">17</span></a>
 <a href="#blocking">blocking<span class="n">28</span></a>
@@ -53,12 +53,12 @@
         <section class="hero" style="padding-top:var(--s5)">
           <p class="folio">API · generated</p>
           <h1 style="font-size:clamp(30px,4vw,46px)">The interface</h1>
-          <p class="lede">550 declarations across 14 packages — the contract and the three drivers that ratify it — read out of <code class="inline">pkg.generated.mbti</code> and described from the <code class="inline">///</code> docs in the sources.</p>
+          <p class="lede">562 declarations across 14 packages — the contract and the three drivers that ratify it — read out of <code class="inline">pkg.generated.mbti</code> and described from the <code class="inline">///</code> docs in the sources.</p>
         </section>
 <section class="section first" id="moondb">
 <p class="folio">moonbitstack/moondb</p>
 <h2>moondb</h2>
-<h3>Types <span class="count">31</span></h3>
+<h3>Types <span class="count">34</span></h3>
 <div class="entry"><pre class="signature">pub struct ArrayCursor {
   rows : Array[Row]
   mut pos : Int32
@@ -137,6 +137,20 @@ tx.driver().execute("INSERT INTO hero VALUES ($1, $2)", [Int(1), Text("Nova")])
   unsigned_integers : Bool
   returning : Bool
 }</pre></div>
+<div class="entry"><pre class="signature">pub(all) enum CopyFormat {
+  Csv
+  Tsv
+}</pre></div>
+<div class="entry"><pre class="signature">pub(all) struct CopyOptions {
+  format : CopyFormat
+  header : Bool
+  null_marker : String
+  quote : Byte
+  delimiter : Byte?
+}</pre></div>
+<div class="entry"><pre class="signature">pub struct CopyStreamDecoder {
+  // private fields
+}</pre><div class="doc"><p>Incremental byte-chunk COPY decoder backed by <code class="inline">@mooncsv.StreamReader</code>.</p></div></div>
 <div class="entry"><pre class="signature">pub(open) trait Cursor {
   fn next(Self) -&gt; Row? raise DbError
   fn close(Self) -&gt; Unit
@@ -320,7 +334,7 @@ assert_eq(db.row_count(), 1)
   Json(String)
   Array(Array[Value])
 }</pre><div class="doc"><p>The dialect-neutral value type this driver binds and decodes. Aliased so the wire code reads <code class="inline">Value</code> rather than <code class="inline">@moondb.Value</code> throughout; the enum constructors (<code class="inline">Int</code>, <code class="inline">Text</code>, …) are still spelled <code class="inline">@moondb.Int</code> where a value is built.</p></div></div>
-<h3>Functions &amp; methods <span class="count">125</span></h3>
+<h3>Functions &amp; methods <span class="count">134</span></h3>
 <div class="entry"><pre class="signature">pub fn ArrayCursor::close(Self) -&gt; Unit</pre><div class="doc"><p><code class="inline">Cursor</code>'s <code class="inline">close</code>, callable on the value directly.</p></div></div>
 <div class="entry"><pre class="signature">pub fn ArrayCursor::new(Array[Row]) -&gt; Self</pre><div class="doc"><p>A cursor positioned before the first of <code class="inline">rows</code>.</p></div></div>
 <div class="entry"><pre class="signature">pub fn ArrayCursor::next(Self) -&gt; Row? raise DbError</pre><div class="doc"><p><code class="inline">Cursor</code>'s <code class="inline">next</code>, callable on the value directly.</p></div></div>
@@ -345,6 +359,15 @@ assert_eq(db.row_count(), 1)
 <div class="entry"><pre class="signature">pub fn Capabilities::is_for(Self, Dialect) -&gt; Bool</pre><div class="doc"><p>Whether this report describes <code class="inline">dialect</code>.</p></div></div>
 <div class="entry"><pre class="signature">pub fn classify_sqlstate(String) -&gt; ErrorKind</pre><div class="doc"><p>Classify a five-character SQLSTATE into an <code class="inline">ErrorKind</code> using the class (its first two characters), per the SQL:2016 / PostgreSQL table of class codes. Unknown, empty, or short states fall back to <code class="inline">Database</code>.</p></div></div>
 <div class="entry"><pre class="signature">pub let clickhouse_spec : DialectSpec</pre></div>
+<div class="entry"><pre class="signature">pub fn copy_decode_rows(StringView, columns? : Array[String], options? : CopyOptions) -&gt; Array[Row] raise DbError</pre><div class="doc"><p>Decode a CSV/TSV COPY payload into <code class="inline">Row</code> values.</p></div></div>
+<div class="entry"><pre class="signature">pub fn copy_encode_rows(Array[String], ArrayView[Row], options? : CopyOptions) -&gt; String raise DbError</pre><div class="doc"><p>Encode <code class="inline">rows</code> with <code class="inline">columns</code> into a CSV/TSV COPY payload.</p></div></div>
+<div class="entry"><pre class="signature">pub fn CopyOptions::csv(header? : Bool, null_marker? : String) -&gt; Self</pre><div class="doc"><p>Standard RFC 4180 CSV bulk options (header enabled, empty string for NULL).</p></div></div>
+<div class="entry"><pre class="signature">pub fn CopyOptions::to_dialect(Self) -&gt; @mooncsv.Dialect raise DbError</pre><div class="doc"><p>Convert these COPY options into a validated <code class="inline">@mooncsv.Dialect</code>.</p></div></div>
+<div class="entry"><pre class="signature">pub fn CopyOptions::tsv(header? : Bool, null_marker? : String) -&gt; Self</pre><div class="doc"><p>Tab-separated bulk options (no header by default, <code class="inline">\\N</code> for NULL).</p></div></div>
+<div class="entry"><pre class="signature">pub fn CopyStreamDecoder::columns(Self) -&gt; Array[String]</pre><div class="doc"><p>Return the resolved column names (populated once the header is read when <code class="inline">header</code> is true).</p></div></div>
+<div class="entry"><pre class="signature">pub fn CopyStreamDecoder::finish(Self) -&gt; Array[Row] raise DbError</pre><div class="doc"><p>Flush any trailing unterminated record at EOF.</p></div></div>
+<div class="entry"><pre class="signature">pub fn CopyStreamDecoder::new(columns? : Array[String], options? : CopyOptions) -&gt; Self raise DbError</pre><div class="doc"><p>Create a streaming COPY decoder for arbitrary incoming byte chunks.</p></div></div>
+<div class="entry"><pre class="signature">pub fn CopyStreamDecoder::push(Self, BytesView) -&gt; Array[Row] raise DbError</pre><div class="doc"><p>Feed the next byte chunk and return every complete decoded <code class="inline">Row</code>.</p></div></div>
 <div class="entry"><pre class="signature">pub fn DbError::code(Self) -&gt; Int32?</pre><div class="doc"><p>The vendor error number the server reported (MySQL's errno), or <code class="inline">None</code>.</p></div></div>
 <div class="entry"><pre class="signature">pub fn DbError::error_class(Self) -&gt; @moonward.ErrorClass</pre><div class="doc"><p><code class="inline">@moonward.ErrorClassified</code>'s <code class="inline">error_class</code>, callable on the value directly.</p></div></div>
 <div class="entry"><pre class="signature">pub fn DbError::kind(Self) -&gt; ErrorKind</pre><div class="doc"><p>The failure class of any <code class="inline">DbError</code>, including the ones that carry no server response. <code class="inline">ConnectError</code> is operational (a retry may succeed); a plain <code class="inline">QueryError</code> is a generic database failure; a <code class="inline">TypeError</code> or <code class="inline">Closed</code> is interface misuse; a structured <code class="inline">Server</code> reports the class its SQLSTATE implies.</p></div></div>

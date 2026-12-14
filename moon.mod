@@ -44,6 +44,7 @@ import {
   "moonbitstack/moonward@0.3.3",
   "moonbitstack/moonnum@0.4.1",
   "moonbitstack/moonuuid@0.2.3",
+  "moonbitstack/mooncsv@0.0.1",
   "moonbitlang/async@0.22.11",
 }
 

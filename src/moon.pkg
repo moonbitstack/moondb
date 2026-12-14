@@ -6,6 +6,7 @@
 import {
   "moonbitlang/core/debug",
   "moonbitlang/core/bigint",
+  "moonbitstack/mooncsv",
   "moonbitstack/moondate",
   "moonbitstack/moonnum",
   "moonbitstack/moonnum/dec",
