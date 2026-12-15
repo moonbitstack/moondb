@@ -257,6 +257,26 @@ test "a repository only needs to run SQL" {
 }
 ```
 
+## Bulk COPY (CSV / TSV)
+
+`copy_encode_rows` and `copy_decode_rows` convert `Row` slices to and from CSV or TSV (`CopyFormat::Csv` / `CopyFormat::Tsv`, configured via `CopyOptions::csv()` / `CopyOptions::tsv()`), and `CopyStreamDecoder` decodes chunked `BytesView` streams across record boundaries (see `src/examples/05_csv_copy`):
+
+```moonbit
+test "encode and decode COPY rows" {
+  let cols = ["id", "name"]
+  let rows : Array[@moondb.Row] = [
+    { columns: cols, values: [Int(1), Text("Nova")] },
+  ]
+  let csv = @moondb.copy_encode_rows(cols, rows[:])
+  let decoded = @moondb.copy_decode_rows(csv)
+  assert_eq(decoded.length(), 1)
+  let dec = @moondb.CopyStreamDecoder::new()
+  let first = dec.push(b"id,name\n1,No")
+  let rest = dec.push(b"va\n")
+  assert_eq(first.length() + rest.length() + dec.finish().length(), 1)
+}
+```
+
 ## Implementing a driver
 
 A backend implements the `Driver` trait: the four data operations, the three transaction brackets, `close`, and the two introspection methods `dialect` and `capabilities`. `query_stream`, `ping` and `prepare` have defaults, so a minimal driver is short. `DbError` is `pub(all)`, so a driver in its own package can construct and raise every case:

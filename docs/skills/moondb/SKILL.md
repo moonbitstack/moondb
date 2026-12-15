@@ -295,6 +295,23 @@ transactions, no savepoints, and the engine loaded at run time — `MOONDUCKDB_L
 points at `libduckdb.so` or `duckdb.dll`, and `drivers/duckdb/scripts/fetch_engine.sh`
 fetches the pinned release.
 
+## Bulk COPY (CSV / TSV)
+
+Use `copy_encode_rows`, `copy_decode_rows`, `CopyOptions` (`CopyFormat::Csv` / `CopyFormat::Tsv`), and `CopyStreamDecoder` to encode or stream-decode `Row` batches without a database round-trip (`src/examples/05_csv_copy`):
+
+```moonbit
+let copy_cols = ["id", "name"]
+let copy_rows : Array[@moondb.Row] = [
+  { columns: copy_cols, values: [@moondb.Value::Int(1), @moondb.Value::Text("Nova")] },
+]
+let csv_text = @moondb.copy_encode_rows(copy_cols, copy_rows[:])
+let parsed_rows = @moondb.copy_decode_rows(csv_text)
+assert_eq(parsed_rows.length(), 1)
+let stream_dec = @moondb.CopyStreamDecoder::new(options=@moondb.CopyOptions::csv())
+let out_rows = stream_dec.push(b"id,name\n1,Nova\n")
+assert_eq(out_rows.length() + stream_dec.finish().length(), 1)
+```
+
 ## Gotchas
 
 - `execute` is for statements that return no rows; a row-returning statement
