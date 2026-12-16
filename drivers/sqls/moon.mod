@@ -1,6 +1,6 @@
 name = "moonbitstack/moonsqls"
 
-version = "0.1.5"
+version = "0.1.6"
 
 readme = "README.md"
 
@@ -24,10 +24,10 @@ description = "SQL Server for moondb — the TDS protocol, spoken directly in pu
 preferred_target = "native"
 
 import {
-  "moonbitstack/moondb@0.4.3",
-  "moonbitstack/moontls@0.10.6",
-  "moonbitstack/mooncred@0.9.0",
-  "moonbitstack/moonvar@0.3.3",
+  "moonbitstack/moondb@0.4.5",
+  "moonbitstack/moontls@0.10.8",
+  "moonbitstack/mooncred@0.9.2",
+  "moonbitstack/moonvar@0.3.4",
   "moonbitlang/async@0.22.11",
 }
 

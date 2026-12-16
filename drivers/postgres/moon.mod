@@ -1,6 +1,6 @@
 name = "moonbitstack/moonpostgres"
 
-version = "0.7.5"
+version = "0.7.6"
 
 readme = "README.md"
 
@@ -36,13 +36,13 @@ description = "Pure-MoonBit PostgreSQL wire-protocol driver implementing @moondb
 preferred_target = "native"
 
 import {
-  "moonbitstack/moondb@0.4.3",
-  "moonbitstack/moonvar@0.3.3",
+  "moonbitstack/moondb@0.4.5",
+  "moonbitstack/moonvar@0.3.4",
   "moonbitstack/moonbase@0.5.3",
-  "moonbitstack/mooncrypt@0.5.3",
-  "moonbitstack/mooncred@0.9.0",
-  "moonbitstack/moonnet@0.4.0",
-  "moonbitstack/moontls@0.10.6",
+  "moonbitstack/mooncrypt@0.5.4",
+  "moonbitstack/mooncred@0.9.2",
+  "moonbitstack/moonnet@0.4.2",
+  "moonbitstack/moontls@0.10.8",
   "moonbitstack/moonucd@0.2.2",
   "moonbitlang/async@0.22.11",
 }
