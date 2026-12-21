@@ -1,6 +1,6 @@
 name = "moonbitstack/moonckdb"
 
-version = "0.1.6"
+version = "0.1.7"
 
 readme = "README.md"
 
@@ -24,10 +24,10 @@ description = "CockroachDB for moondb — the moonpostgres wire protocol, with t
 preferred_target = "native"
 
 import {
-  "moonbitstack/moondb@0.4.5",
-  "moonbitstack/moonpostgres@0.7.6",
+  "moonbitstack/moondb@0.4.6",
+  "moonbitstack/moonpostgres@0.7.7",
   "moonbitlang/async@0.22.11",
-  "moonbitstack/moontls@0.10.8",
+  "moonbitstack/moontls@0.10.9",
 }
 
 source = "src"
