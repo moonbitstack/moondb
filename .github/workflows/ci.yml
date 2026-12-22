@@ -898,11 +898,21 @@ jobs:
             echo "waiting for opengauss... ($i)"; sleep 2
             if [ "$i" = 90 ]; then docker logs gauss | tail -20; exit 1; fi
           done
-          # openGauss refuses a remote login by its initial user, so the job creates
-          # an ordinary role for the driver to authenticate as.
-          gsql -c "CREATE USER moonbit WITH PASSWORD 'Moonbit@2026'"
-          gsql -c "GRANT ALL PRIVILEGES TO moonbit"
-          gsql -c "GRANT CREATE ON SCHEMA public TO moonbit"
+          # openGauss refuses a remote login by its initial user, and its entrypoint
+          # briefly accepts SQL before restarting once, so retry role setup cleanly.
+          for i in $(seq 1 30); do
+            if gsql -tAc "SELECT 1 FROM pg_roles WHERE rolname='moonbit'" 2>/dev/null | grep -q 1 \
+              || gsql -c "CREATE USER moonbit WITH PASSWORD 'Moonbit@2026'" >/dev/null 2>&1; then
+              if gsql -c "GRANT ALL PRIVILEGES TO moonbit" >/dev/null 2>&1 \
+                && gsql -c "GRANT CREATE ON SCHEMA public TO moonbit" >/dev/null 2>&1 \
+                && gsql -tAc "SELECT 1" >/dev/null 2>&1; then
+                echo "opengauss role ready"
+                break
+              fi
+            fi
+            echo "waiting for opengauss role setup... ($i)"; sleep 2
+            if [ "$i" = 30 ]; then docker logs gauss | tail -20; exit 1; fi
+          done
 
       - name: moon check
         run: moon check --target all --deny-warn
