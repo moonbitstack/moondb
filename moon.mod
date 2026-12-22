@@ -1,6 +1,6 @@
 name = "moonbitstack/moondb"
 
-version = "0.4.6"
+version = "0.5.0"
 
 readme = "README.md"
 
@@ -31,7 +31,9 @@ keywords = [
   "postgresql",
   "mysql",
   "mariadb",
-  "moonbit",
+  "sqlx",
+  "sqlalchemy-core",
+  "asyncpg",
 ]
 
 description = "The standard database-access interface for MoonBit — the driver↔query-layer contract, transliterated from Go's database/sql/driver and Python's DB-API 2.0. ORMs (moonorm) build on it; drivers (moonsqlite / moonpostgres / moonmysql) implement it."

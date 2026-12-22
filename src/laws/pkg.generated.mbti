@@ -6,6 +6,8 @@ pub fn can_acquire(Int32, Int32) -> Bool
 
 pub fn pool_headroom(Int32, Int32, Int32) -> Int32
 
+pub fn pool_release_preserves_bound(Int32, Int32, Int32) -> Bool
+
 pub fn savepoint_depth(Int32, Int32, Int32) -> Int32
 
 // Errors

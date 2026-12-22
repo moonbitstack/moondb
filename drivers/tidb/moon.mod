@@ -1,6 +1,6 @@
 name = "moonbitstack/moontidb"
 
-version = "0.1.7"
+version = "0.2.0"
 
 readme = "README.md"
 
@@ -17,7 +17,7 @@ keywords = [
   "database",
   "htap",
   "moondb",
-  "moonbit",
+  "mysql-protocol",
 ]
 
 description = "TiDB for moondb — the moonmysql wire protocol, with the server's own capability report and version detection."
@@ -25,8 +25,8 @@ description = "TiDB for moondb — the moonmysql wire protocol, with the server'
 preferred_target = "native"
 
 import {
-  "moonbitstack/moondb@0.4.6",
-  "moonbitstack/moonmysql@0.8.7",
+  "moonbitstack/moondb@0.5.0",
+  "moonbitstack/moonmysql@0.9.0",
   "moonbitlang/async@0.22.11",
   "moonbitstack/moontls@0.10.9",
 }

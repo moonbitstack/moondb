@@ -26,8 +26,8 @@ import {
 options(
   "native-stub": [ "sqlite/stub.c", "sqlite/sqlite3.c" ],
   targets: {
-    "ffi_native.mbt": [ "native" ],
-    "ffi_js.mbt": [ "js" ],
+    "native.mbt": [ "native" ],
+    "js.mbt": [ "js" ],
     "sqlite.mbt": [ "native" ],
     "stmt.mbt": [ "native" ],
     "wasm.mbt": [ "js" ],

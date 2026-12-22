@@ -27,10 +27,10 @@ import {
 options(
   "native-stub": [ "duckdb/stub.c" ],
   targets: {
-    "ffi_native.mbt": [ "native" ],
-    "ffi_js.mbt": [ "js" ],
-    "open_native.mbt": [ "native" ],
-    "open_js.mbt": [ "js" ],
+    "native.mbt": [ "native" ],
+    "js.mbt": [ "js" ],
+    "opennative.mbt": [ "native" ],
+    "openjs.mbt": [ "js" ],
     "conformance_test.mbt": [ "native" ],
     "duckdb_test.mbt": [ "native" ],
     "wasm_test.mbt": [ "js" ],

@@ -1,6 +1,6 @@
 name = "moonbitstack/moonduckdb"
 
-version = "0.1.7"
+version = "0.2.0"
 
 readme = "README.md"
 
@@ -23,7 +23,7 @@ keywords = [
   "browser",
   "node",
   "javascript",
-  "moonbit",
+  "duckdb-wasm",
 ]
 
 description = "DuckDB for moondb: the embedded analytical engine, loaded as a shared library on native and as DuckDB's own WebAssembly build on js, one driver for both."
@@ -31,7 +31,7 @@ description = "DuckDB for moondb: the embedded analytical engine, loaded as a sh
 preferred_target = "native"
 
 import {
-  "moonbitstack/moondb@0.4.6",
+  "moonbitstack/moondb@0.5.0",
   "moonbitlang/async@0.22.11",
 }
 

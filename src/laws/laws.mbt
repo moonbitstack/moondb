@@ -30,3 +30,15 @@ pub fn savepoint_depth(
 } {
   depth + begins - releases
 }
+
+///|
+pub fn pool_release_preserves_bound(
+  active : Int32,
+  idle : Int32,
+  max_conns : Int32,
+) -> Bool where {
+  proof_require: valid_pool_counts(active, idle, max_conns) && active >= 1,
+  proof_ensure: r => r,
+} {
+  active - 1 >= 0 && active - 1 + (idle + 1) <= max_conns
+}

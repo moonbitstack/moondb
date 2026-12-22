@@ -1,6 +1,6 @@
 name = "moonbitstack/moonsqls"
 
-version = "0.1.7"
+version = "0.2.0"
 
 readme = "README.md"
 
@@ -16,7 +16,7 @@ keywords = [
   "driver",
   "database",
   "moondb",
-  "moonbit",
+  "tiberius",
 ]
 
 description = "SQL Server for moondb — the TDS protocol, spoken directly in pure MoonBit, with TLS through moontls."
@@ -24,7 +24,7 @@ description = "SQL Server for moondb — the TDS protocol, spoken directly in pu
 preferred_target = "native"
 
 import {
-  "moonbitstack/moondb@0.4.6",
+  "moonbitstack/moondb@0.5.0",
   "moonbitstack/moontls@0.10.9",
   "moonbitstack/mooncred@0.9.3",
   "moonbitstack/moonvar@0.3.5",

@@ -1,6 +1,6 @@
 name = "moonbitstack/moonsqlite"
 
-version = "0.4.7"
+version = "0.5.0"
 
 readme = "README.md"
 
@@ -24,7 +24,7 @@ keywords = [
   "browser",
   "node",
   "javascript",
-  "moonbit",
+  "better-sqlite3",
 ]
 
 description = "SQLite for moondb: the vendored amalgamation on native, SQLite's official WebAssembly build on js, one driver for both."
@@ -32,7 +32,7 @@ description = "SQLite for moondb: the vendored amalgamation on native, SQLite's 
 preferred_target = "native"
 
 import {
-  "moonbitstack/moondb@0.4.6",
+  "moonbitstack/moondb@0.5.0",
   "moonbitlang/async@0.22.11",
 }
 

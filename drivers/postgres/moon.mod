@@ -1,6 +1,6 @@
 name = "moonbitstack/moonpostgres"
 
-version = "0.7.7"
+version = "0.8.0"
 
 readme = "README.md"
 
@@ -28,7 +28,7 @@ keywords = [
   "asyncpg",
   "moondb",
   "wire",
-  "moonbit",
+  "pgx",
 ]
 
 description = "Pure-MoonBit PostgreSQL wire-protocol driver implementing @moondb.AsyncDriver — no C, like asyncpg."
@@ -36,7 +36,7 @@ description = "Pure-MoonBit PostgreSQL wire-protocol driver implementing @moondb
 preferred_target = "native"
 
 import {
-  "moonbitstack/moondb@0.4.6",
+  "moonbitstack/moondb@0.5.0",
   "moonbitstack/moonvar@0.3.5",
   "moonbitstack/moonbase@0.6.0",
   "moonbitstack/mooncrypt@0.5.5",

@@ -1,6 +1,6 @@
 name = "moonbitstack/moonmysql"
 
-version = "0.8.7"
+version = "0.9.0"
 
 readme = "README.md"
 
@@ -26,7 +26,7 @@ keywords = [
   "pymysql",
   "moondb",
   "wire",
-  "moonbit",
+  "mysql2",
 ]
 
 description = "Pure-MoonBit MySQL wire-protocol driver implementing @moondb.Driver — no C, like PyMySQL."
@@ -37,7 +37,7 @@ import {
   "moonbitstack/moonbase@0.6.0",
   "moonbitstack/mooncrypt@0.5.5",
   "moonbitstack/mooncred@0.9.3",
-  "moonbitstack/moondb@0.4.6",
+  "moonbitstack/moondb@0.5.0",
   "moonbitstack/moonvar@0.3.5",
   "moonbitstack/moonnet@0.4.3",
   "moonbitstack/moontls@0.10.9",
