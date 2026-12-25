@@ -1,6 +1,6 @@
 name = "moonbitstack/moondb"
 
-version = "0.5.1"
+version = "0.5.2"
 
 readme = "README.md"
 
@@ -42,11 +42,11 @@ preferred_target = "wasm-gc"
 
 import {
   "moonbitstack/moondate@0.3.0",
-  "moonbitstack/moonpool@0.6.0",
-  "moonbitstack/moonward@0.4.0",
+  "moonbitstack/moonpool@0.6.1",
+  "moonbitstack/moonward@0.4.1",
   "moonbitstack/moonnum@0.5.0",
-  "moonbitstack/moonuuid@0.3.0",
-  "moonbitstack/mooncsv@0.2.1",
+  "moonbitstack/moonuuid@0.3.1",
+  "moonbitstack/mooncsv@0.2.2",
   "moonbitlang/async@0.22.11",
 }
 
