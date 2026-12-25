@@ -1,6 +1,6 @@
 name = "moonbitstack/moonmysql"
 
-version = "0.9.1"
+version = "0.9.2"
 
 readme = "README.md"
 
@@ -35,12 +35,12 @@ preferred_target = "native"
 
 import {
   "moonbitstack/moonbase@0.7.0",
-  "moonbitstack/mooncrypt@0.7.0",
-  "moonbitstack/mooncred@0.10.0",
-  "moonbitstack/moondb@0.5.1",
+  "moonbitstack/mooncrypt@0.7.1",
+  "moonbitstack/mooncred@0.10.1",
+  "moonbitstack/moondb@0.5.2",
   "moonbitstack/moonvar@0.4.0",
-  "moonbitstack/moonnet@0.5.0",
-  "moonbitstack/moontls@0.11.0",
+  "moonbitstack/moonnet@0.5.1",
+  "moonbitstack/moontls@0.11.1",
   "moonbitlang/async@0.22.11",
 }
 
