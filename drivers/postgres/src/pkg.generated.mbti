@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbitstack/moonpostgres"
 
 import {
@@ -229,9 +229,7 @@ pub struct PgStmt {
   binary : Bool
 }
 
-pub struct PgWire {
-  // private fields
-}
+type PgWire
 pub fn PgWire::close(Self) -> Unit
 pub fn PgWire::pipe(@io.PipeRead, @io.PipeWrite) -> Self
 pub async fn PgWire::read_exactly(Self, Int32) -> Bytes

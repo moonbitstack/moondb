@@ -15,8 +15,8 @@
 /// It is an enum rather than a trait object because the two transports have
 /// different concrete types already (`@tcp.Conn`, `@io.PipeRead` + `@io.PipeWrite`)
 /// and a closed set keeps the dispatch a match with no allocation.
-pub struct PgWire {
-  priv kind : WireKind
+struct PgWire {
+  kind : WireKind
 }
 
 ///|

@@ -189,12 +189,12 @@ pub fn copy_decode_rows(
 
 ///|
 /// Incremental byte-chunk COPY decoder backed by `@mooncsv.StreamReader`.
-pub struct CopyStreamDecoder {
-  priv reader : @mooncsv.StreamReader
-  priv mut cols : Array[String]
-  priv has_header : Bool
-  priv null_marker : String
-  priv mut header_consumed : Bool
+struct CopyStreamDecoder {
+  reader : @mooncsv.StreamReader
+  mut cols : Array[String]
+  has_header : Bool
+  null_marker : String
+  mut header_consumed : Bool
 }
 
 ///|

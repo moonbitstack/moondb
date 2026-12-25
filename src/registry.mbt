@@ -4,9 +4,9 @@
 ///|
 /// Open DSN scheme registry allowing synchronous and asynchronous drivers
 /// (including third-party drivers) to register `scheme://...` openers.
-pub struct DriverRegistry {
-  priv sync_openers : Map[String, (String) -> &Driver raise DbError]
-  priv async_openers : Map[String, async (String) -> &AsyncDriver raise DbError]
+struct DriverRegistry {
+  sync_openers : Map[String, (String) -> &Driver raise DbError]
+  async_openers : Map[String, async (String) -> &AsyncDriver raise DbError]
 }
 
 ///|

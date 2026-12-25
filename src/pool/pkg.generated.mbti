@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbitstack/moondb/pool"
 
 import {
@@ -11,9 +11,7 @@ import {
 // Errors
 
 // Types and methods
-pub struct Pool[D] {
-  // private fields
-}
+type Pool[D]
 pub fn[D : @moondb.Driver] Pool::acquire(Self[D]) -> D raise @moondb.DbError
 pub fn[D] Pool::acquire_timeout_ms(Self[D]) -> Int64
 pub fn[D : @moondb.Driver] Pool::close_all(Self[D]) -> Unit

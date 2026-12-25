@@ -31,22 +31,22 @@
 ///
 /// let rows = pool.with_conn(conn => conn.query("SELECT 1", []))
 /// ```
-pub struct AsyncPool[D] {
-  priv make : async () -> D raise @moondb.DbError
-  priv books : @moonpool.Pool[D]
+struct AsyncPool[D] {
+  make : async () -> D raise @moondb.DbError
+  books : @moonpool.Pool[D]
   // One permit per allowed concurrent checkout. Held from `acquire` to `release`;
   // a caller that finds none parks until one comes back.
-  priv permits : @semaphore.Semaphore
-  priv max_size : Int32
-  priv overflow : Int32
-  priv max_lifetime_ms : Int64
-  priv pre_ping : Bool
-  priv acquire_timeout_ms : Int64
-  priv clock : () -> Int64
-  priv roll : () -> Double
-  priv cpu : () -> Int32
-  priv reset : (async (D) -> Unit raise @moondb.DbError)?
-  priv mut closed : Bool
+  permits : @semaphore.Semaphore
+  max_size : Int32
+  overflow : Int32
+  max_lifetime_ms : Int64
+  pre_ping : Bool
+  acquire_timeout_ms : Int64
+  clock : () -> Int64
+  roll : () -> Double
+  cpu : () -> Int32
+  reset : (async (D) -> Unit raise @moondb.DbError)?
+  mut closed : Bool
 }
 
 ///|

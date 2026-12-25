@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbitstack/moondb"
 
 import {
@@ -162,9 +162,7 @@ pub fn CopyOptions::to_dialect(Self) -> @mooncsv.Dialect raise DbError
 pub fn CopyOptions::to_repr(Self) -> @debug.Repr
 pub fn CopyOptions::tsv(header? : Bool, null_marker? : String) -> Self
 
-pub struct CopyStreamDecoder {
-  // private fields
-}
+type CopyStreamDecoder
 pub fn CopyStreamDecoder::columns(Self) -> Array[String]
 pub fn CopyStreamDecoder::finish(Self) -> Array[Row] raise DbError
 pub fn CopyStreamDecoder::new(columns? : Array[String], options? : CopyOptions) -> Self raise DbError
@@ -206,9 +204,7 @@ pub fn DialectSpec::placeholder(Self, Int32) -> String
 pub fn DialectSpec::quote_ident(Self, String) -> String
 pub fn DialectSpec::to_repr(Self) -> @debug.Repr
 
-pub struct DriverRegistry {
-  // private fields
-}
+type DriverRegistry
 pub fn DriverRegistry::async_schemes(Self) -> Array[String]
 pub fn DriverRegistry::has_async(Self, String) -> Bool
 pub fn DriverRegistry::has_sync(Self, String) -> Bool

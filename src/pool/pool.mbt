@@ -44,19 +44,19 @@
 /// the optional `ward` in front of the database: backoff after failed connects, a
 /// token bucket spacing reconnections, a breaker, a shedder. This type adds only
 /// what needs a driver — opening, closing, probing.
-pub struct Pool[D] {
-  priv make : () -> D raise @moondb.DbError
-  priv books : @moonpool.Pool[D]
-  priv max_size : Int32
-  priv overflow : Int32
-  priv max_lifetime_ms : Int64
-  priv pre_ping : Bool
-  priv acquire_timeout_ms : Int64
-  priv clock : () -> Int64
-  priv roll : () -> Double
-  priv cpu : () -> Int32
-  priv reset : ((D) -> Unit raise @moondb.DbError)?
-  priv mut closed : Bool
+struct Pool[D] {
+  make : () -> D raise @moondb.DbError
+  books : @moonpool.Pool[D]
+  max_size : Int32
+  overflow : Int32
+  max_lifetime_ms : Int64
+  pre_ping : Bool
+  acquire_timeout_ms : Int64
+  clock : () -> Int64
+  roll : () -> Double
+  cpu : () -> Int32
+  reset : ((D) -> Unit raise @moondb.DbError)?
+  mut closed : Bool
 }
 
 ///|

@@ -109,6 +109,8 @@ DECL_RE = re.compile(
     r"(?:\[[^\]]*\]\s*)?"
     r"([A-Za-z_]\w*(?:::[A-Za-z_]\w*)?)"
 )
+BARE_TYPE_RE = re.compile(r"^type\s+(?:\[[^\]]*\]\s*)?([A-Za-z_]\w*)(?:\[[^\]]*\])?\s*$")
+BARE_STRUCT_RE = re.compile(r"^struct\s+([A-Za-z_]\w*)(?:\[[^\]]*\])?\s*\{")
 
 # The packages whose interface is not the same on every backend. Only these are asked for
 # a per-backend report; for everything else the canonical `pkg.generated.mbti` is the whole
@@ -138,6 +140,10 @@ def parse_mbti(path):
             s = line.strip()
             if buf is None:
                 if not s or s.startswith(SKIP_PREFIXES):
+                    continue
+                bm = BARE_TYPE_RE.match(line)
+                if bm:
+                    out.append(("type", bm.group(1), line.strip()))
                     continue
                 m = DECL_RE.match(line)
                 if not m:
@@ -252,10 +258,17 @@ def parse_docs(pkg_dir):
                     continue
                 if not s:
                     continue
-                if pending and DECL_RE.match(line):
-                    body = "\n".join(pending).strip()
-                    if body:
-                        docs.setdefault(_key(line), body)
+                if pending:
+                    if DECL_RE.match(line):
+                        body = "\n".join(pending).strip()
+                        if body:
+                            docs.setdefault(_key(line), body)
+                    else:
+                        sm = BARE_STRUCT_RE.match(line)
+                        if sm:
+                            body = "\n".join(pending).strip()
+                            if body:
+                                docs.setdefault(sm.group(1), body)
                 pending = []
     return docs
 
