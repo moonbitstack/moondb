@@ -1,6 +1,6 @@
 name = "moonbitstack/moontidb"
 
-version = "0.2.2"
+version = "0.2.3"
 
 readme = "README.md"
 
@@ -26,7 +26,7 @@ preferred_target = "native"
 
 import {
   "moonbitstack/moondb@0.5.2",
-  "moonbitstack/moonmysql@0.9.1",
+  "moonbitstack/moonmysql@0.9.2",
   "moonbitlang/async@0.22.11",
   "moonbitstack/moontls@0.11.1",
 }
