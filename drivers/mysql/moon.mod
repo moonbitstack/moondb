@@ -1,6 +1,6 @@
 name = "moonbitstack/moonmysql"
 
-version = "0.9.0"
+version = "0.9.1"
 
 readme = "README.md"
 
@@ -34,13 +34,13 @@ description = "Pure-MoonBit MySQL wire-protocol driver implementing @moondb.Driv
 preferred_target = "native"
 
 import {
-  "moonbitstack/moonbase@0.6.0",
-  "moonbitstack/mooncrypt@0.5.5",
-  "moonbitstack/mooncred@0.9.3",
-  "moonbitstack/moondb@0.5.0",
-  "moonbitstack/moonvar@0.3.5",
-  "moonbitstack/moonnet@0.4.3",
-  "moonbitstack/moontls@0.10.9",
+  "moonbitstack/moonbase@0.7.0",
+  "moonbitstack/mooncrypt@0.7.0",
+  "moonbitstack/mooncred@0.10.0",
+  "moonbitstack/moondb@0.5.1",
+  "moonbitstack/moonvar@0.4.0",
+  "moonbitstack/moonnet@0.5.0",
+  "moonbitstack/moontls@0.11.0",
   "moonbitlang/async@0.22.11",
 }
 
