@@ -1,6 +1,6 @@
 name = "moonbitstack/moonchdb"
 
-version = "0.2.2"
+version = "0.2.3"
 
 readme = "README.md"
 
@@ -27,9 +27,9 @@ description = "ClickHouse driver for moondb — the HTTP interface, RowBinary re
 preferred_target = "native"
 
 import {
-  "moonbitstack/moondb@0.5.2",
-  "moonbitstack/moonurl@0.4.1",
-  "moonbitstack/moonvar@0.4.0",
+  "moonbitstack/moondb@0.5.3",
+  "moonbitstack/moonurl@0.4.2",
+  "moonbitstack/moonvar@0.5.0",
   "moonbitlang/async@0.22.11",
 }
 
