@@ -1,6 +1,6 @@
 name = "moonbitstack/moonduckdb"
 
-version = "0.2.2"
+version = "0.2.3"
 
 readme = "README.md"
 
@@ -31,7 +31,7 @@ description = "DuckDB for moondb: the embedded analytical engine, loaded as a sh
 preferred_target = "native"
 
 import {
-  "moonbitstack/moondb@0.5.2",
+  "moonbitstack/moondb@0.5.3",
   "moonbitlang/async@0.22.11",
 }
 
