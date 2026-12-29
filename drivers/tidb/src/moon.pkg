@@ -4,6 +4,7 @@
 supported_targets = "native"
 
 import {
+  "moonbitlang/core/string",
   "moonbitstack/moondb",
   "moonbitstack/moonmysql/client",
   "moonbitstack/moontls/tls",
@@ -12,6 +13,5 @@ import {
 import {
   "moonbitlang/async",
   "moonbitlang/core/env",
-  "moonbitlang/core/string",
   "moonbitstack/moondb/conformance",
 } for "test"

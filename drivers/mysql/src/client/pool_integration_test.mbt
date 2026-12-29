@@ -20,7 +20,7 @@ async fn pooled_conn() -> @client.MysqlConn raise @moondb.DbError {
     env_or("MYSQL_PASSWORD", "root"),
     env_or("MYSQL_DB", "test"),
   ) catch {
-    e => raise @moondb.ConnectError(e.to_string())
+    e => raise @moondb.DbError::ConnectError(e.to_string())
   }
 }
 

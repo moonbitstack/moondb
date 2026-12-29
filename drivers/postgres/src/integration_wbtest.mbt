@@ -38,20 +38,20 @@ async test "integration: connect, DDL, parameterised INSERT, SELECT round trip" 
 
   // parameterised INSERT: '?' is translated to '$1','$2' and bound out-of-band
   let r1 = conn.execute("INSERT INTO moon_pg_t VALUES (?, ?)", [
-    @moondb.Int(1),
-    @moondb.Text("alice"),
+    @moondb.Value::Int(1),
+    @moondb.Value::Text("alice"),
   ])
   assert_eq(r1.rows_affected, 1L)
   conn.execute("INSERT INTO moon_pg_t VALUES (?, ?)", [
-    @moondb.Int(2),
-    @moondb.Text("o'brien"),
+    @moondb.Value::Int(2),
+    @moondb.Value::Text("o'brien"),
   ])
   |> ignore
 
   // a NULL parameter must round-trip as SQL NULL, not the text "NULL"
   conn.execute("INSERT INTO moon_pg_t VALUES (?, ?)", [
-    @moondb.Int(3),
-    @moondb.Null,
+    @moondb.Value::Int(3),
+    @moondb.Value::Null,
   ])
   |> ignore
   let rows = conn.query("SELECT id, name FROM moon_pg_t ORDER BY id", [])
@@ -72,8 +72,8 @@ async test "integration: query_stream yields rows incrementally and matches quer
   conn.execute("CREATE TABLE moon_pg_stream (id int, name text)", []) |> ignore
   for i in 1..<6 {
     conn.execute("INSERT INTO moon_pg_stream VALUES (?, ?)", [
-      @moondb.Int(i),
-      @moondb.Text("n" + i.to_string()),
+      @moondb.Value::Int(i),
+      @moondb.Value::Text("n" + i.to_string()),
     ])
     |> ignore
   }
@@ -125,12 +125,14 @@ async test "integration: transactions commit and roll back" {
   conn.execute("DROP TABLE IF EXISTS moon_pg_tx", []) |> ignore
   conn.execute("CREATE TABLE moon_pg_tx (n int)", []) |> ignore
   conn.begin()
-  conn.execute("INSERT INTO moon_pg_tx VALUES (?)", [@moondb.Int(10)]) |> ignore
+  conn.execute("INSERT INTO moon_pg_tx VALUES (?)", [@moondb.Value::Int(10)])
+  |> ignore
   conn.rollback()
   let after_rollback = conn.query("SELECT count(*) FROM moon_pg_tx", [])
   assert_eq(after_rollback[0].int64(0), 0L)
   conn.begin()
-  conn.execute("INSERT INTO moon_pg_tx VALUES (?)", [@moondb.Int(20)]) |> ignore
+  conn.execute("INSERT INTO moon_pg_tx VALUES (?)", [@moondb.Value::Int(20)])
+  |> ignore
   conn.commit()
   let after_commit = conn.query("SELECT n FROM moon_pg_tx", [])
   assert_eq(after_commit.length(), 1)
@@ -161,22 +163,22 @@ async test "integration: every Value type round-trips through the wire" {
   |> ignore
   let blob = b"\x00\x01\x7f\x80\xfe\xff"
   conn.execute("INSERT INTO moon_pg_types VALUES (?, ?, ?, ?, ?, ?)", [
-    @moondb.Bool(true),
-    @moondb.Int(-2147483648),
-    @moondb.Int64(9223372036854775807L),
-    @moondb.Double(-2.5),
-    @moondb.Text(""),
-    @moondb.Blob(blob),
+    @moondb.Value::Bool(true),
+    @moondb.Value::Int(-2147483648),
+    @moondb.Value::Int64(9223372036854775807L),
+    @moondb.Value::Double(-2.5),
+    @moondb.Value::Text(""),
+    @moondb.Value::Blob(blob),
   ])
   |> ignore
   // A NULL in every column must come back as SQL NULL, not a zero value.
   conn.execute("INSERT INTO moon_pg_types VALUES (?, ?, ?, ?, ?, ?)", [
-    @moondb.Null,
-    @moondb.Null,
-    @moondb.Null,
-    @moondb.Null,
-    @moondb.Null,
-    @moondb.Null,
+    @moondb.Value::Null,
+    @moondb.Value::Null,
+    @moondb.Value::Null,
+    @moondb.Value::Null,
+    @moondb.Value::Null,
+    @moondb.Value::Null,
   ])
   |> ignore
   let rows = conn.query(
@@ -202,9 +204,11 @@ async test "integration: SAVEPOINT rolls back inner work while the outer tx comm
   conn.execute("DROP TABLE IF EXISTS moon_pg_sp", []) |> ignore
   conn.execute("CREATE TABLE moon_pg_sp (n int)", []) |> ignore
   conn.begin()
-  conn.execute("INSERT INTO moon_pg_sp VALUES (?)", [@moondb.Int(1)]) |> ignore
+  conn.execute("INSERT INTO moon_pg_sp VALUES (?)", [@moondb.Value::Int(1)])
+  |> ignore
   conn.execute("SAVEPOINT sp1", []) |> ignore
-  conn.execute("INSERT INTO moon_pg_sp VALUES (?)", [@moondb.Int(2)]) |> ignore
+  conn.execute("INSERT INTO moon_pg_sp VALUES (?)", [@moondb.Value::Int(2)])
+  |> ignore
   conn.execute("ROLLBACK TO SAVEPOINT sp1", []) |> ignore
   conn.commit()
   let rows = conn.query("SELECT n FROM moon_pg_sp ORDER BY n", [])
@@ -222,7 +226,7 @@ async test "integration: the server error surface — syntax, missing table, uni
     conn.query("SELCT 1", []) |> ignore
     false
   } catch {
-    @moondb.Server(_) => true
+    @moondb.DbError::Server(_) => true
     _ => false
   }
   assert_eq(syntax, true)
@@ -232,21 +236,21 @@ async test "integration: the server error surface — syntax, missing table, uni
     conn.query("SELECT * FROM moon_pg_absent", []) |> ignore
     false
   } catch {
-    @moondb.Server(_) => true
+    @moondb.DbError::Server(_) => true
     _ => false
   }
   assert_eq(missing, true)
   // A UNIQUE violation on the duplicate insert errors.
   conn.execute("DROP TABLE IF EXISTS moon_pg_uq", []) |> ignore
   conn.execute("CREATE TABLE moon_pg_uq (k text UNIQUE)", []) |> ignore
-  conn.execute("INSERT INTO moon_pg_uq VALUES (?)", [@moondb.Text("x")])
+  conn.execute("INSERT INTO moon_pg_uq VALUES (?)", [@moondb.Value::Text("x")])
   |> ignore
   let dup = try {
-    conn.execute("INSERT INTO moon_pg_uq VALUES (?)", [@moondb.Text("x")])
+    conn.execute("INSERT INTO moon_pg_uq VALUES (?)", [@moondb.Value::Text("x")])
     |> ignore
     false
   } catch {
-    @moondb.Server(_) => true
+    @moondb.DbError::Server(_) => true
     _ => false
   }
   assert_eq(dup, true)
@@ -268,7 +272,7 @@ async test "integration: upsert ON CONFLICT DO UPDATE and RETURNING round-trip" 
   // '$1'..; the shape matches moonorm's insert(...).returning(...).
   let ins = conn.query(
     "INSERT INTO moon_pg_kv (k, v, seen) VALUES (?, ?, ?) RETURNING v",
-    [@moondb.Text("hits"), @moondb.Int(1), @moondb.Int(1)],
+    [@moondb.Value::Text("hits"), @moondb.Value::Int(1), @moondb.Value::Int(1)],
   )
   assert_eq(ins.length(), 1)
   assert_eq(ins[0].int_by("v"), 1)
@@ -278,7 +282,12 @@ async test "integration: upsert ON CONFLICT DO UPDATE and RETURNING round-trip" 
   let up = conn.query(
     "INSERT INTO moon_pg_kv (k, v, seen) VALUES (?, ?, ?) " +
     "ON CONFLICT (k) DO UPDATE SET v = excluded.v, seen = ? RETURNING v, seen",
-    [@moondb.Text("hits"), @moondb.Int(9), @moondb.Int(0), @moondb.Int(2)],
+    [
+      @moondb.Value::Text("hits"),
+      @moondb.Value::Int(9),
+      @moondb.Value::Int(0),
+      @moondb.Value::Int(2),
+    ],
   )
   assert_eq(up.length(), 1)
   assert_eq(up[0].int_by("v"), 9) // overwritten with the incoming value
@@ -291,11 +300,15 @@ async test "integration: upsert ON CONFLICT DO UPDATE and RETURNING round-trip" 
   // DO NOTHING leaves the existing row untouched.
   conn.execute(
     "INSERT INTO moon_pg_kv (k, v, seen) VALUES (?, ?, ?) ON CONFLICT (k) DO NOTHING",
-    [@moondb.Text("hits"), @moondb.Int(-1), @moondb.Int(-1)],
+    [
+      @moondb.Value::Text("hits"),
+      @moondb.Value::Int(-1),
+      @moondb.Value::Int(-1),
+    ],
   )
   |> ignore
   let after = conn.query("SELECT v FROM moon_pg_kv WHERE k = ?", [
-    @moondb.Text("hits"),
+    @moondb.Value::Text("hits"),
   ])
   assert_eq(after[0].int(0), 9) // unchanged by DO NOTHING
   conn.close()

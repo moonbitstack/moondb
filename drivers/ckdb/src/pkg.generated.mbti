@@ -2,23 +2,67 @@
 package "moonbitstack/moonckdb"
 
 import {
-  "moonbitstack/moondb",
+  "moonbitstack/moondb/spec",
   "moonbitstack/moonpostgres",
   "moonbitstack/moontls/tls",
+  "moonbitstack/moonward",
 }
 
 // Values
-pub fn capabilities_for(Server) -> @moondb.Capabilities
+pub fn as_of_system_time_sql(String, String) -> String raise @spec.DbError
 
-pub async fn connect(String, Int32, String, String, String, tls? : @tls.Client) -> @moonpostgres.PgConn raise @moondb.DbError
+pub fn capabilities_for(Server) -> @spec.Capabilities
 
-pub async fn server_of(&@moondb.AsyncDriver) -> Server raise @moondb.DbError
+pub async fn connect(String, Int32, String, String, String, tls? : @tls.Client) -> @moonpostgres.PgConn raise @spec.DbError
 
-pub async fn version(&@moondb.AsyncDriver) -> String raise @moondb.DbError
+pub fn default_retry_backoff() -> @moonward.Backoff
+
+pub fn is_retryable_error(@spec.DbError) -> Bool
+
+pub async fn query_as_of(&@spec.AsyncDriver, String, Array[@spec.Value], String) -> Array[@spec.Row] raise @spec.DbError
+
+pub let restart_savepoint : String
+
+pub fn retry_delay_ms(@moonward.Backoff, Int32, random? : Double) -> Int32
+
+pub async fn[T] run_retryable_tx(&@spec.AsyncDriver, backoff? : @moonward.Backoff, sleep? : async (Int32) -> Unit noraise, random? : (Int32) -> Double, async (&@spec.AsyncDriver) -> T raise @spec.DbError) -> T raise @spec.DbError
+
+pub async fn server_of(&@spec.AsyncDriver) -> Server raise @spec.DbError
+
+pub fn spec_for(Server) -> @spec.DialectSpec
+
+pub fn validate_system_time(String) -> String raise @spec.DbError
+
+pub async fn version(&@spec.AsyncDriver) -> String raise @spec.DbError
 
 // Errors
 
 // Types and methods
+pub(all) struct CkdbConn {
+  conn : @moonpostgres.PgConn
+}
+pub async fn CkdbConn::begin(Self) -> Unit raise @spec.DbError
+pub async fn CkdbConn::begin_with(Self, @spec.TxOptions) -> Unit raise @spec.DbError
+pub fn CkdbConn::capabilities(Self) -> @spec.Capabilities
+pub async fn CkdbConn::close(Self) -> Unit
+pub async fn CkdbConn::commit(Self) -> Unit raise @spec.DbError
+pub async fn CkdbConn::connect(String, Int32, String, String, String, tls? : @tls.Client) -> Self raise @spec.DbError
+pub fn CkdbConn::dialect(Self) -> @spec.Dialect
+pub async fn CkdbConn::execute(Self, String, Array[@spec.Value]) -> @spec.ExecResult raise @spec.DbError
+pub fn CkdbConn::inner(Self) -> @moonpostgres.PgConn
+pub fn CkdbConn::new(@moonpostgres.PgConn) -> Self
+pub async fn CkdbConn::ping(Self) -> Bool
+pub async fn CkdbConn::prepare(Self, String) -> &@spec.AsyncStmt raise @spec.DbError
+pub async fn CkdbConn::query(Self, String, Array[@spec.Value]) -> Array[@spec.Row] raise @spec.DbError
+pub async fn CkdbConn::query_as_of(Self, String, Array[@spec.Value], String) -> Array[@spec.Row] raise @spec.DbError
+pub async fn CkdbConn::query_stream(Self, String, Array[@spec.Value]) -> &@spec.AsyncCursor raise @spec.DbError
+pub async fn[T] CkdbConn::retry_tx(Self, backoff? : @moonward.Backoff, sleep? : async (Int32) -> Unit noraise, random? : (Int32) -> Double, async (&@spec.AsyncDriver) -> T raise @spec.DbError) -> T raise @spec.DbError
+pub async fn CkdbConn::rollback(Self) -> Unit raise @spec.DbError
+pub async fn CkdbConn::server(Self) -> Server raise @spec.DbError
+pub fn CkdbConn::spec(Self) -> @spec.DialectSpec
+pub async fn CkdbConn::version(Self) -> String raise @spec.DbError
+pub impl @spec.AsyncDriver for CkdbConn
+
 #derive(Eq)
 pub(all) enum Server {
   Postgres

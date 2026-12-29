@@ -34,12 +34,12 @@ async test "real SQL Server: a prepared statement runs off a server-side handle"
   let stmt = SqlServerStmt::new(
     conn, "INSERT INTO moonsqls_plan (id, name) VALUES (?, ?)",
   )
-  stmt.bind([@moondb.Int(1), @moondb.Text("Nova")])
+  stmt.bind([@moondb.Value::Int(1), @moondb.Value::Text("Nova")])
   // The handle is the server's, not a number this driver made up: it is assigned by
   // sp_prepare and non-zero exactly when a plan is live.
   assert_true(stmt.handle != 0)
   stmt.execute() |> ignore
-  stmt.bind([@moondb.Int(2), @moondb.Text("Ivan")])
+  stmt.bind([@moondb.Value::Int(2), @moondb.Value::Text("Ivan")])
   assert_eq(stmt.handle != 0, true)
   stmt.execute() |> ignore
   // The second run goes through sp_execute with the same handle, so the text is not sent
@@ -87,22 +87,22 @@ async test "real SQL Server: bulk copy streams rows of every type" {
   let rows : Array[Array[@moondb.Value]] = []
   for i = 0; i < 200; i = i + 1 {
     rows.push([
-      @moondb.Int64(i.to_int64() * 1000000L),
-      @moondb.Bool(i % 2 == 0),
-      @moondb.Double(i.to_double() / 4.0),
-      @moondb.Text("row " + i.to_string() + " 'quoted'"),
-      @moondb.Blob(b"\x00\x01\xfe"),
-      @moondb.Uuid(tag),
+      @moondb.Value::Int64(i.to_int64() * 1000000L),
+      @moondb.Value::Bool(i % 2 == 0),
+      @moondb.Value::Double(i.to_double() / 4.0),
+      @moondb.Value::Text("row " + i.to_string() + " 'quoted'"),
+      @moondb.Value::Blob(b"\x00\x01\xfe"),
+      @moondb.Value::Uuid(tag),
     ])
   }
   // A NULL in every column, which the stream has to carry as a distinct thing from 0.
   rows.push([
-    @moondb.Null,
-    @moondb.Null,
-    @moondb.Null,
-    @moondb.Null,
-    @moondb.Null,
-    @moondb.Null,
+    @moondb.Value::Null,
+    @moondb.Value::Null,
+    @moondb.Value::Null,
+    @moondb.Value::Null,
+    @moondb.Value::Null,
+    @moondb.Value::Null,
   ])
   let copied = conn.bulk_copy(
     "moonsqls_bulk",
@@ -157,8 +157,8 @@ async test "real SQL Server: a parameter larger than one packet arrives whole" {
   // answer depends on the driver reading it back.
   let text = "moon".repeat(5000)
   let rows = conn.query("SELECT LEN(?), DATALENGTH(?)", [
-    @moondb.Text(text),
-    @moondb.Text(text),
+    @moondb.Value::Text(text),
+    @moondb.Value::Text(text),
   ])
   assert_eq(rows[0].int(0), 20000)
   assert_eq(rows[0].int(1), 40000)

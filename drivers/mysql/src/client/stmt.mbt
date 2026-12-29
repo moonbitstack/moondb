@@ -29,9 +29,9 @@ pub async fn MysqlConn::prepare_stmt(
   sql : String,
 ) -> MysqlStmt {
   if self.closed {
-    raise @moondb.Closed
+    raise @moondb.DbError::Closed
   }
-  let named = @moondb.rewrite_named(sql, @moondb.Dialect::Mysql)
+  let named = @moondb.rewrite_named_spec(sql, @moondb.mysql_spec)
   let ok = self.compile(named.sql)
   if !named.slots.is_empty() && ok.num_params != named.slots.length() {
     self.stmt_close(ok.id)
@@ -56,7 +56,7 @@ pub async fn MysqlConn::prepare_stmt(
 /// Raise `Closed` once the handle has been released.
 fn MysqlStmt::ensure_open(self : MysqlStmt) -> Unit raise @moondb.DbError {
   if self.closed {
-    raise @moondb.Closed
+    raise @moondb.DbError::Closed
   }
 }
 

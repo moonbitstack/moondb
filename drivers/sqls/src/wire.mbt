@@ -67,7 +67,9 @@ fn Cursor::done(self : Cursor) -> Bool {
 ///|
 fn Cursor::u8(self : Cursor) -> Int32 raise @moondb.DbError {
   if self.left() < 1 {
-    raise @moondb.QueryError("tds: a token ended in the middle of a field")
+    raise @moondb.DbError::QueryError(
+      "tds: a token ended in the middle of a field",
+    )
   }
   let v = self.data[self.at].to_int()
   self.at += 1
@@ -77,7 +79,9 @@ fn Cursor::u8(self : Cursor) -> Int32 raise @moondb.DbError {
 ///|
 fn Cursor::u16le(self : Cursor) -> Int32 raise @moondb.DbError {
   if self.left() < 2 {
-    raise @moondb.QueryError("tds: a token ended in the middle of a field")
+    raise @moondb.DbError::QueryError(
+      "tds: a token ended in the middle of a field",
+    )
   }
   let v = le16(self.data, self.at)
   self.at += 2
@@ -87,7 +91,9 @@ fn Cursor::u16le(self : Cursor) -> Int32 raise @moondb.DbError {
 ///|
 fn Cursor::u32le(self : Cursor) -> Int32 raise @moondb.DbError {
   if self.left() < 4 {
-    raise @moondb.QueryError("tds: a token ended in the middle of a field")
+    raise @moondb.DbError::QueryError(
+      "tds: a token ended in the middle of a field",
+    )
   }
   let v = le32(self.data, self.at)
   self.at += 4
@@ -97,7 +103,9 @@ fn Cursor::u32le(self : Cursor) -> Int32 raise @moondb.DbError {
 ///|
 fn Cursor::u64le(self : Cursor) -> Int64 raise @moondb.DbError {
   if self.left() < 8 {
-    raise @moondb.QueryError("tds: a token ended in the middle of a field")
+    raise @moondb.DbError::QueryError(
+      "tds: a token ended in the middle of a field",
+    )
   }
   let mut v = 0L
   for i = 7; i >= 0; i = i - 1 {
@@ -110,7 +118,7 @@ fn Cursor::u64le(self : Cursor) -> Int64 raise @moondb.DbError {
 ///|
 fn Cursor::take(self : Cursor, n : Int32) -> Bytes raise @moondb.DbError {
   if n < 0 || self.left() < n {
-    raise @moondb.QueryError(
+    raise @moondb.DbError::QueryError(
       "tds: a token wanted " +
       n.to_string() +
       " bytes and had " +
@@ -133,7 +141,7 @@ fn Cursor::skip(self : Cursor, n : Int32) -> Unit raise @moondb.DbError {
 fn Cursor::ucs2(self : Cursor, chars : Int32) -> String raise @moondb.DbError {
   let bytes = self.take(chars * 2)
   @utf16.decode(bytes) catch {
-    _ => raise @moondb.QueryError("tds: a UTF-16 string was malformed")
+    _ => raise @moondb.DbError::QueryError("tds: a UTF-16 string was malformed")
   }
 }
 
@@ -209,7 +217,9 @@ async fn TdsWire::write_message(
     None =>
       (self.sock : &@io.Writer).write(stream) catch {
         _ =>
-          raise @moondb.ConnectError("tds: the connection closed while writing")
+          raise @moondb.DbError::ConnectError(
+            "tds: the connection closed while writing",
+          )
       }
     Some(tls) => {
       let mut at = 0
@@ -217,13 +227,13 @@ async fn TdsWire::write_message(
         let length = be16(stream, at + 2)
         tls.write(stream[at:at + length]) catch {
           _ =>
-            raise @moondb.QueryError(
+            raise @moondb.DbError::QueryError(
               "tds: the TLS layer refused to encrypt a message",
             )
         }
         (self.sock : &@io.Writer).write(tls.take()) catch {
           _ =>
-            raise @moondb.ConnectError(
+            raise @moondb.DbError::ConnectError(
               "tds: the connection closed while writing",
             )
         }
@@ -247,7 +257,10 @@ async fn TdsWire::send_packet(
   out.write_bytesview(header_of(kind, body.length() + 8, eom, self.packet_id))
   out.write_bytesview(body)
   (self.sock : &@io.Writer).write(out.to_bytes()) catch {
-    _ => raise @moondb.ConnectError("tds: the connection closed while writing")
+    _ =>
+      raise @moondb.DbError::ConnectError(
+        "tds: the connection closed while writing",
+      )
   }
 }
 
@@ -258,7 +271,7 @@ async fn TdsWire::read_raw_packet(
 ) -> (Int32, Int32, Bytes) raise @moondb.DbError {
   let header = (self.sock : &@io.Reader).read_exactly(8) catch {
     _ =>
-      raise @moondb.ConnectError(
+      raise @moondb.DbError::ConnectError(
         "tds: the connection closed while reading a packet",
       )
   }
@@ -266,7 +279,7 @@ async fn TdsWire::read_raw_packet(
   let status = header[1].to_int()
   let length = be16(header, 2)
   if length < 8 {
-    raise @moondb.QueryError(
+    raise @moondb.DbError::QueryError(
       "tds: a packet header declared " + length.to_string() + " bytes",
     )
   }
@@ -275,7 +288,9 @@ async fn TdsWire::read_raw_packet(
   } else {
     (self.sock : &@io.Reader).read_exactly(length - 8) catch {
       _ =>
-        raise @moondb.ConnectError("tds: the connection closed inside a packet")
+        raise @moondb.DbError::ConnectError(
+          "tds: the connection closed inside a packet",
+        )
     }
   }
   (kind, status, body)
@@ -294,7 +309,10 @@ async fn TdsWire::fill(
     None => false
     Some(cipher) => {
       tls.receive(cipher[:]) catch {
-        _ => raise @moondb.QueryError("tds: the TLS layer rejected a record")
+        _ =>
+          raise @moondb.DbError::QueryError(
+            "tds: the TLS layer rejected a record",
+          )
       }
       let plain = tls.read()
       if plain.length() > 0 {
@@ -334,10 +352,9 @@ async fn TdsWire::read_message(
       let payload = Buffer()
       let mut kind = -1
       for ;; {
-        // A packet's header is eight bytes and its length field the next two.
         while self.pending.length() < 8 {
           guard self.fill(tls) else {
-            raise @moondb.ConnectError(
+            raise @moondb.DbError::ConnectError(
               "tds: the connection closed while reading a packet",
             )
           }
@@ -345,7 +362,7 @@ async fn TdsWire::read_message(
         let length = be16(self.pending, 2)
         while self.pending.length() < length {
           guard self.fill(tls) else {
-            raise @moondb.ConnectError(
+            raise @moondb.DbError::ConnectError(
               "tds: the connection closed inside a packet",
             )
           }
@@ -354,7 +371,6 @@ async fn TdsWire::read_message(
           kind = self.pending[0].to_int()
         }
         let status = self.pending[1].to_int()
-
         payload.write_bytesview(self.pending[8:length])
         self.pending = self.pending[length:].to_owned()
         if (status & 1) != 0 {
@@ -364,113 +380,6 @@ async fn TdsWire::read_message(
       (kind, payload.to_bytes())
     }
   }
-}
-
-///|
-/// Run the client side of a TLS handshake whose records travel straight down the socket,
-/// with no TDS packet around them. TDS 8.0 puts the whole session inside TLS from the first
-/// byte, so there is no prelogin to carry the handshake and no header to frame it.
-async fn TdsWire::start_tls_direct(
-  self : TdsWire,
-  config : @tls.Client,
-  host : String,
-) -> Unit raise @moondb.DbError {
-  let tls = @tls.Conn::client(
-    config,
-    host,
-    rand=fn(n) {
-      guard @env.rand(n) is Some(bytes) else { abort("no system entropy") }
-      bytes
-    },
-    now=(@env.now() / 1000UL).reinterpret_as_int64(),
-  ) catch {
-    _ => raise @moondb.ConnectError("tds: cannot start a TLS session")
-  }
-  let mut out = tls.take()
-  while out.length() > 0 {
-    (self.sock : &@io.Writer).write(out) catch {
-      _ =>
-        raise @moondb.ConnectError(
-          "tds: the connection closed during the TLS handshake",
-        )
-    }
-    out = tls.take()
-  }
-  while !tls.is_connected() {
-    let cipher = (self.sock : &@io.Reader).read_some(max_len=16384) catch {
-      _ => None
-    }
-    match cipher {
-      None =>
-        raise @moondb.ConnectError(
-          "tds: the server closed during the TLS handshake",
-        )
-      Some(bytes) => {
-        tls.receive(bytes[:]) catch {
-          _ =>
-            raise @moondb.ConnectError(
-              "tds: the server's TLS handshake was rejected",
-            )
-        }
-        out = tls.take()
-        while out.length() > 0 {
-          (self.sock : &@io.Writer).write(out) catch {
-            _ =>
-              raise @moondb.ConnectError(
-                "tds: the connection closed during the TLS handshake",
-              )
-          }
-          out = tls.take()
-        }
-      }
-    }
-  }
-  self.pending = tls.read()
-  self.tls = Some(tls)
-}
-
-///|
-/// Run the client side of a TLS handshake, its records carried inside prelogin packets.
-/// On return every TDS packet travels inside TLS.
-async fn TdsWire::start_tls(
-  self : TdsWire,
-  config : @tls.Client,
-  host : String,
-) -> Unit raise @moondb.DbError {
-  let tls = @tls.Conn::client(
-    config,
-    host,
-    rand=fn(n) {
-      guard @env.rand(n) is Some(bytes) else { abort("no system entropy") }
-      bytes
-    },
-    now=(@env.now() / 1000UL).reinterpret_as_int64(),
-  ) catch {
-    _ => raise @moondb.ConnectError("tds: cannot start a TLS session")
-  }
-  let mut out = tls.take()
-  while out.length() > 0 {
-    self.send_packet(0x12, out, true)
-    out = tls.take()
-  }
-  while !tls.is_connected() {
-    let (_, _, body) = self.read_raw_packet()
-    tls.receive(body[:]) catch {
-      _ =>
-        raise @moondb.ConnectError(
-          "tds: the server's TLS handshake was rejected",
-        )
-    }
-    out = tls.take()
-    while out.length() > 0 {
-      self.send_packet(0x12, out, true)
-      out = tls.take()
-    }
-  }
-  // Anything the handshake left decrypted belongs to the first message.
-  let leftover = tls.read()
-  self.pending = leftover
-  self.tls = Some(tls)
 }
 
 ///|

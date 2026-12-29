@@ -2,7 +2,8 @@
 package "moonbitstack/moonmysql/client"
 
 import {
-  "moonbitstack/moondb",
+  "moonbitstack/moondb/exec",
+  "moonbitstack/moondb/spec",
   "moonbitstack/moonmysql",
   "moonbitstack/moonnet/tcp",
   "moonbitstack/moontls/tls",
@@ -13,6 +14,18 @@ import {
 // Errors
 
 // Types and methods
+pub struct MysqlBulkIngest {
+  conn : MysqlConn
+  table : String
+  columns : Array[String]
+  batch_size : Int32
+  buffer : Array[Array[@spec.Value]]
+  mut total_rows : Int64
+  mut last_id : Int64
+  mut finished : Bool
+}
+pub impl @spec.AsyncBulkIngest for MysqlBulkIngest
+
 pub struct MysqlConn {
   stream : @tcp.Conn
   mut seq : Int32
@@ -20,23 +33,28 @@ pub struct MysqlConn {
   server_kind : @moonmysql.ServerKind
   mut streaming : Bool
   mut quote_mode : @moonmysql.QuoteMode
+  stmt_cache : @exec.StmtCache[Int32]
 }
 pub async fn MysqlConn::begin(Self) -> Unit
-pub fn MysqlConn::capabilities(Self) -> @moondb.Capabilities
+pub async fn MysqlConn::begin_with(Self, @spec.TxOptions) -> Unit
+pub fn MysqlConn::bulk_ingest(Self, String, Array[String], batch_size? : Int32) -> MysqlBulkIngest
+pub fn MysqlConn::capabilities(Self) -> @spec.Capabilities
 pub fn MysqlConn::close(Self) -> Unit
 pub async fn MysqlConn::commit(Self) -> Unit
-pub async fn MysqlConn::connect(String, Int32, String, String, String, tls? : @tls.Client, charset? : Int32) -> Self
-pub fn MysqlConn::dialect(Self) -> @moondb.Dialect
-pub async fn MysqlConn::execute(Self, String, Array[@moondb.Value]) -> @moondb.ExecResult
+pub async fn MysqlConn::connect(String, Int32, String, String, String, tls? : @tls.Client, charset? : Int32, stmt_cache_capacity? : Int32) -> Self
+pub fn MysqlConn::dialect(Self) -> @spec.Dialect
+pub async fn MysqlConn::execute(Self, String, Array[@spec.Value]) -> @spec.ExecResult
 pub async fn MysqlConn::ping(Self) -> Bool
-pub async fn MysqlConn::prepare(Self, String) -> &@moondb.AsyncStmt raise @moondb.DbError
+pub async fn MysqlConn::prepare(Self, String) -> &@spec.AsyncStmt raise @spec.DbError
 pub async fn MysqlConn::prepare_stmt(Self, String) -> MysqlStmt
-pub async fn MysqlConn::query(Self, String, Array[@moondb.Value]) -> Array[@moondb.Row]
-pub async fn MysqlConn::query_multi(Self, String, Array[@moondb.Value]) -> Array[Array[@moondb.Row]]
-pub async fn MysqlConn::query_stream(Self, String, Array[@moondb.Value]) -> MysqlRowStream
+pub async fn MysqlConn::query(Self, String, Array[@spec.Value]) -> Array[@spec.Row]
+pub async fn MysqlConn::query_multi(Self, String, Array[@spec.Value]) -> Array[Array[@spec.Row]]
+pub async fn MysqlConn::query_stream(Self, String, Array[@spec.Value]) -> MysqlRowStream
+pub async fn MysqlConn::reset_connection(Self) -> Unit
 pub async fn MysqlConn::rollback(Self) -> Unit
 pub fn MysqlConn::server_kind(Self) -> @moonmysql.ServerKind
-pub impl @moondb.AsyncDriver for MysqlConn
+pub fn MysqlConn::spec(Self) -> @spec.DialectSpec
+pub impl @spec.AsyncDriver for MysqlConn
 
 pub struct MysqlDriver {
   host : String
@@ -46,19 +64,21 @@ pub struct MysqlDriver {
   database : String
   tls : @tls.Client?
 }
-pub fn MysqlDriver::begin(Self) -> Unit raise @moondb.DbError
-pub fn MysqlDriver::capabilities(Self) -> @moondb.Capabilities
+pub fn MysqlDriver::begin(Self) -> Unit raise @spec.DbError
+pub fn MysqlDriver::begin_with(Self, @spec.TxOptions) -> Unit raise @spec.DbError
+pub fn MysqlDriver::capabilities(Self) -> @spec.Capabilities
 pub fn MysqlDriver::close(Self) -> Unit
-pub fn MysqlDriver::commit(Self) -> Unit raise @moondb.DbError
-pub fn MysqlDriver::dialect(Self) -> @moondb.Dialect
-pub fn MysqlDriver::execute(Self, String, Array[@moondb.Value]) -> @moondb.ExecResult raise @moondb.DbError
+pub fn MysqlDriver::commit(Self) -> Unit raise @spec.DbError
+pub fn MysqlDriver::dialect(Self) -> @spec.Dialect
+pub fn MysqlDriver::execute(Self, String, Array[@spec.Value]) -> @spec.ExecResult raise @spec.DbError
 pub fn MysqlDriver::new(user~ : String, password? : String, database? : String, host? : String, port? : Int32, tls? : @tls.Client) -> Self
 pub fn MysqlDriver::ping(Self) -> Bool
-pub fn MysqlDriver::prepare(Self, String) -> &@moondb.Stmt raise @moondb.DbError
-pub fn MysqlDriver::query(Self, String, Array[@moondb.Value]) -> Array[@moondb.Row] raise @moondb.DbError
-pub fn MysqlDriver::query_stream(Self, String, Array[@moondb.Value]) -> &@moondb.Cursor raise @moondb.DbError
-pub fn MysqlDriver::rollback(Self) -> Unit raise @moondb.DbError
-pub impl @moondb.Driver for MysqlDriver
+pub fn MysqlDriver::prepare(Self, String) -> &@spec.Stmt raise @spec.DbError
+pub fn MysqlDriver::query(Self, String, Array[@spec.Value]) -> Array[@spec.Row] raise @spec.DbError
+pub fn MysqlDriver::query_stream(Self, String, Array[@spec.Value]) -> &@spec.Cursor raise @spec.DbError
+pub fn MysqlDriver::rollback(Self) -> Unit raise @spec.DbError
+pub fn MysqlDriver::spec(Self) -> @spec.DialectSpec
+pub impl @spec.Driver for MysqlDriver
 
 pub struct MysqlRowStream {
   conn : MysqlConn
@@ -67,15 +87,15 @@ pub struct MysqlRowStream {
   mut done : Bool
 }
 pub async fn MysqlRowStream::close(Self) -> Unit
-pub async fn MysqlRowStream::next(Self) -> @moondb.Row?
-pub impl @moondb.AsyncCursor for MysqlRowStream
+pub async fn MysqlRowStream::next(Self) -> @spec.Row?
+pub impl @spec.AsyncCursor for MysqlRowStream
 
 pub struct MysqlStmt {
   conn : MysqlConn
   id : Int32
   text : String
   slots : Array[String]
-  mut params : Array[@moondb.Value]
+  mut params : Array[@spec.Value]
   mut closed : Bool
 }
 

@@ -19,36 +19,44 @@ test "sqlite matrix: every Value type binds and decodes back" {
   db.execute("CREATE TABLE v (k TEXT, val)", []) |> ignore
   // A column with no declared affinity ("val") preserves each storage class as bound.
   let put = fn(k : String, x : @moondb.Value) -> Unit raise @moondb.DbError {
-    db.execute("INSERT INTO v (k, val) VALUES (?, ?)", [@moondb.Text(k), x])
+    db.execute("INSERT INTO v (k, val) VALUES (?, ?)", [
+      @moondb.Value::Text(k),
+      x,
+    ])
     |> ignore
   }
   let big_blob = Bytes::make(4096, b'\xA5')
-  put("null", @moondb.Null)
-  put("bool", @moondb.Bool(true))
-  put("int", @moondb.Int(-2147483648))
-  put("i64max", @moondb.Int64(9223372036854775807L))
-  put("i64min", @moondb.Int64(-9223372036854775807L - 1L))
-  put("dbl", @moondb.Double(-3.5))
+  put("null", @moondb.Value::Null)
+  put("bool", @moondb.Value::Bool(true))
+  put("int", @moondb.Value::Int(-2147483648))
+  put("i64max", @moondb.Value::Int64(9223372036854775807L))
+  put("i64min", @moondb.Value::Int64(-9223372036854775807L - 1L))
+  put("dbl", @moondb.Value::Double(-3.5))
   let utf8 = "héllo 世界 τιμή"
-  put("empty", @moondb.Text(""))
-  put("utf8", @moondb.Text(utf8))
-  put("emptyblob", @moondb.Blob(b""))
-  put("bigblob", @moondb.Blob(big_blob))
+  put("empty", @moondb.Value::Text(""))
+  put("utf8", @moondb.Value::Text(utf8))
+  put("emptyblob", @moondb.Value::Blob(b""))
+  put("bigblob", @moondb.Value::Blob(big_blob))
   let cell = fn(k : String) -> @moondb.Value raise @moondb.DbError {
-    db.query("SELECT val FROM v WHERE k = ?", [@moondb.Text(k)])[0].get(0)
+    db.query("SELECT val FROM v WHERE k = ?", [@moondb.Value::Text(k)])[0].get(
+      0,
+    )
   }
   assert_eq(cell("null").is_null(), true)
   // SQLite has no native boolean; a bound Bool(true) is stored and read as 1.
-  assert_eq(cell("bool") == @moondb.Int64(1L), true)
-  assert_eq(cell("int") == @moondb.Int64(-2147483648L), true)
-  assert_eq(cell("i64max") == @moondb.Int64(9223372036854775807L), true)
-  assert_eq(cell("i64min") == @moondb.Int64(-9223372036854775807L - 1L), true)
-  assert_eq(cell("dbl") == @moondb.Double(-3.5), true)
-  assert_eq(cell("empty") == @moondb.Text(""), true)
-  assert_eq(cell("utf8") == @moondb.Text(utf8), true)
-  assert_eq(cell("emptyblob") == @moondb.Blob(b""), true)
+  assert_eq(cell("bool") == @moondb.Value::Int64(1L), true)
+  assert_eq(cell("int") == @moondb.Value::Int64(-2147483648L), true)
+  assert_eq(cell("i64max") == @moondb.Value::Int64(9223372036854775807L), true)
+  assert_eq(
+    cell("i64min") == @moondb.Value::Int64(-9223372036854775807L - 1L),
+    true,
+  )
+  assert_eq(cell("dbl") == @moondb.Value::Double(-3.5), true)
+  assert_eq(cell("empty") == @moondb.Value::Text(""), true)
+  assert_eq(cell("utf8") == @moondb.Value::Text(utf8), true)
+  assert_eq(cell("emptyblob") == @moondb.Value::Blob(b""), true)
   let out = cell("bigblob")
-  assert_eq(out == @moondb.Blob(big_blob), true)
+  assert_eq(out == @moondb.Value::Blob(big_blob), true)
   db.close()
 }
 
@@ -57,9 +65,9 @@ test "sqlite matrix: multi-row INSERT persists every tuple in one statement" {
   let db = open_matrix()
   db.execute("CREATE TABLE nums (n INTEGER)", []) |> ignore
   let r = db.execute("INSERT INTO nums (n) VALUES (?), (?), (?)", [
-    @moondb.Int(1),
-    @moondb.Int(2),
-    @moondb.Int(3),
+    @moondb.Value::Int(1),
+    @moondb.Value::Int(2),
+    @moondb.Value::Int(3),
   ])
   assert_eq(r.rows_affected, 3L)
   let rows = db.query("SELECT n FROM nums ORDER BY n ASC", [])
@@ -127,7 +135,7 @@ test "sqlite matrix: a WITH CTE and an IN-subquery execute with bound params" {
   let rows = db.query(
     "WITH big_spenders AS (SELECT user_id FROM orders WHERE total > ?) " +
     "SELECT id, name FROM users WHERE active = ? AND id IN (SELECT user_id FROM big_spenders) ORDER BY id",
-    [@moondb.Int(100), @moondb.Int(1)],
+    [@moondb.Value::Int(100), @moondb.Value::Int(1)],
   )
   // Only user 1 (ann) has an order over 100 and is active.
   assert_eq(rows.length(), 1)
@@ -144,17 +152,17 @@ test "sqlite matrix: INSERT ... RETURNING hands back the server-assigned id" {
   // SQLite so the id comes from the engine, not a guess. Two inserts must return
   // the two distinct rowids the engine assigned.
   let r1 = db.query("INSERT INTO u (name) VALUES (?) RETURNING id", [
-    @moondb.Text("ann"),
+    @moondb.Value::Text("ann"),
   ])
   assert_eq(r1.length(), 1)
   assert_eq(r1[0].int_by("id"), 1)
   let r2 = db.query("INSERT INTO u (name) VALUES (?) RETURNING id", [
-    @moondb.Text("bob"),
+    @moondb.Value::Text("bob"),
   ])
   assert_eq(r2[0].int_by("id"), 2)
   // RETURNING * gives every column of the affected row back.
   let r3 = db.query("INSERT INTO u (name) VALUES (?) RETURNING *", [
-    @moondb.Text("cid"),
+    @moondb.Value::Text("cid"),
   ])
   assert_eq(r3[0].int_by("id"), 3)
   assert_eq(r3[0].text_by("name"), "cid")
@@ -169,7 +177,7 @@ test "sqlite matrix: upsert ON CONFLICT DO UPDATE overwrites in place" {
   let upsert = fn(k : String, v : Int32) -> Unit raise @moondb.DbError {
     db.execute(
       "INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v",
-      [@moondb.Text(k), @moondb.Int(v)],
+      [@moondb.Value::Text(k), @moondb.Value::Int(v)],
     )
     |> ignore
   }
@@ -181,7 +189,7 @@ test "sqlite matrix: upsert ON CONFLICT DO UPDATE overwrites in place" {
   // A bound DO UPDATE value, and RETURNING the merged row in one round trip.
   let r = db.query(
     "INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = ? RETURNING v",
-    [@moondb.Text("hits"), @moondb.Int(0), @moondb.Int(99)],
+    [@moondb.Value::Text("hits"), @moondb.Value::Int(0), @moondb.Value::Int(99)],
   )
   assert_eq(r[0].int_by("v"), 99)
   db.close()
@@ -192,13 +200,13 @@ test "sqlite matrix: upsert ON CONFLICT DO NOTHING keeps the existing row" {
   let db = open_matrix()
   db.execute("CREATE TABLE t (k TEXT PRIMARY KEY, v INTEGER)", []) |> ignore
   db.execute("INSERT INTO t (k, v) VALUES (?, ?)", [
-    @moondb.Text("a"),
-    @moondb.Int(1),
+    @moondb.Value::Text("a"),
+    @moondb.Value::Int(1),
   ])
   |> ignore
   db.execute("INSERT INTO t (k, v) VALUES (?, ?) ON CONFLICT (k) DO NOTHING", [
-    @moondb.Text("a"),
-    @moondb.Int(2),
+    @moondb.Value::Text("a"),
+    @moondb.Value::Int(2),
   ])
   |> ignore
   let rows = db.query("SELECT v FROM t", [])
@@ -241,7 +249,7 @@ fn sqlite_error_kind(f : () -> Unit raise @moondb.DbError) -> String {
     f()
     "no-error"
   } catch {
-    @moondb.Closed => "closed"
+    @moondb.DbError::Closed => "closed"
     e => e.kind().to_string()
   }
 }
@@ -258,10 +266,11 @@ test "sqlite matrix: the error surface — syntax, constraint, use-after-close" 
     "operational",
   )
   // A UNIQUE violation is SQLITE_CONSTRAINT_UNIQUE: an integrity failure.
-  db.execute("INSERT INTO u (name) VALUES (?)", [@moondb.Text("dup")]) |> ignore
+  db.execute("INSERT INTO u (name) VALUES (?)", [@moondb.Value::Text("dup")])
+  |> ignore
   assert_eq(
     sqlite_error_kind(() => {
-      db.execute("INSERT INTO u (name) VALUES (?)", [@moondb.Text("dup")])
+      db.execute("INSERT INTO u (name) VALUES (?)", [@moondb.Value::Text("dup")])
       |> ignore
     }),
     "integrity",

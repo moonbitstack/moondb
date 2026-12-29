@@ -1,6 +1,6 @@
 name = "moonbitstack/moondb"
 
-version = "0.5.3"
+version = "0.6.0"
 
 readme = "README.md"
 
@@ -41,12 +41,14 @@ description = "The standard database-access interface for MoonBit — the driver
 preferred_target = "wasm-gc"
 
 import {
-  "moonbitstack/moondate@0.4.0",
-  "moonbitstack/moonpool@0.6.2",
-  "moonbitstack/moonward@0.4.2",
-  "moonbitstack/moonnum@0.6.1",
-  "moonbitstack/moonuuid@0.3.2",
-  "moonbitstack/mooncsv@0.3.0",
+  "moonbitstack/moondate@0.6.0",
+  "moonbitstack/moonpool@0.7.0",
+  "moonbitstack/moonward@0.5.0",
+  "moonbitstack/moonnum@0.7.0",
+  "moonbitstack/moonuuid@0.4.0",
+  "moonbitstack/mooncsv@0.4.0",
+  "moonbitstack/moonknob@0.5.0",
+  "moonbitstack/moonsync@0.4.0",
   "moonbitlang/async@0.22.11",
 }
 

@@ -21,13 +21,13 @@ priv struct Probe {
 /// in 32 bits, text, a double, bytes with a zero byte in them, a boolean and a `NULL`.
 fn probe_values(id : Int32) -> Array[@moondb.Value] {
   [
-    @moondb.Int(id),
-    @moondb.Int64(9000000000L),
-    @moondb.Text("Nova"),
-    @moondb.Double(1.5),
-    @moondb.Blob(b"\x00\x01\xfe"),
-    @moondb.Bool(true),
-    @moondb.Null,
+    @moondb.Value::Int(id),
+    @moondb.Value::Int64(9000000000L),
+    @moondb.Value::Text("Nova"),
+    @moondb.Value::Double(1.5),
+    @moondb.Value::Blob(b"\x00\x01\xfe"),
+    @moondb.Value::Bool(true),
+    @moondb.Value::Null,
   ]
 }
 
@@ -88,7 +88,7 @@ async fn case_read_back(
   conn : &@moondb.AsyncDriver,
   probe : Probe,
 ) -> Unit raise @moondb.DbError {
-  let rows = conn.query(probe.select, [@moondb.Int(1)])
+  let rows = conn.query(probe.select, [@moondb.Value::Int(1)])
   expect(
     rows.length() == 1,
     "the query returned " + rows.length().to_string() + " rows",
@@ -124,7 +124,10 @@ async fn case_prepared(
   stmt.close() catch {
     _ => ()
   }
-  let rows = conn.query(probe.count, [@moondb.Int(21), @moondb.Int(22)])
+  let rows = conn.query(probe.count, [
+    @moondb.Value::Int(21),
+    @moondb.Value::Int(22),
+  ])
   expect_int(rows[0].values[0], 2L, "rows written through the handle")
 }
 
@@ -133,8 +136,8 @@ async fn case_cursor(
   conn : &@moondb.AsyncDriver,
   probe : Probe,
 ) -> Unit raise @moondb.DbError {
-  let expected = conn.query(probe.select, [@moondb.Int(1)])
-  let cursor = conn.query_stream(probe.select, [@moondb.Int(1)])
+  let expected = conn.query(probe.select, [@moondb.Value::Int(1)])
+  let cursor = conn.query_stream(probe.select, [@moondb.Value::Int(1)])
   let rows = @moondb.drain_async(cursor)
   expect(
     rows.length() == expected.length(),
@@ -159,7 +162,10 @@ async fn case_rollback(
   conn.begin()
   conn.execute(probe.insert, probe_values(31)) |> ignore
   conn.rollback()
-  let rows = conn.query(probe.count, [@moondb.Int(31), @moondb.Int(32)])
+  let rows = conn.query(probe.count, [
+    @moondb.Value::Int(31),
+    @moondb.Value::Int(32),
+  ])
   expect_int(rows[0].values[0], 0L, "rows kept after a rollback")
 }
 
@@ -171,7 +177,10 @@ async fn case_commit(
   conn.begin()
   conn.execute(probe.insert, probe_values(32)) |> ignore
   conn.commit()
-  let rows = conn.query(probe.count, [@moondb.Int(31), @moondb.Int(32)])
+  let rows = conn.query(probe.count, [
+    @moondb.Value::Int(31),
+    @moondb.Value::Int(32),
+  ])
   expect_int(rows[0].values[0], 1L, "rows kept after a commit")
 }
 
@@ -187,7 +196,10 @@ async fn case_savepoint(
   conn.execute(rollback_to_savepoint(probe.dialect, "cf"), []) |> ignore
   conn.execute(release_savepoint(probe.dialect, "cf"), []) |> ignore
   conn.commit()
-  let rows = conn.query(probe.count, [@moondb.Int(41), @moondb.Int(42)])
+  let rows = conn.query(probe.count, [
+    @moondb.Value::Int(41),
+    @moondb.Value::Int(42),
+  ])
   expect_int(rows[0].values[0], 1L, "rows kept around a savepoint")
 }
 

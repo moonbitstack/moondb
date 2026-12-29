@@ -70,7 +70,7 @@ fn parse_response(payload : Bytes) -> Response raise @moondb.DbError {
           names.push(col.name)
           let is_null = ((bitmap[i / 8].to_int() >> (i % 8)) & 1) == 1
           if is_null {
-            values.push(@moondb.Null)
+            values.push(@moondb.Value::Null)
           } else {
             values.push(read_value(c, col))
           }
@@ -140,7 +140,7 @@ fn parse_response(payload : Bytes) -> Response raise @moondb.DbError {
         }
       }
       _ =>
-        raise @moondb.QueryError(
+        raise @moondb.DbError::QueryError(
           "tds: unknown token 0x" + token.to_string() + " in the response",
         )
     }
@@ -176,7 +176,7 @@ fn read_return_value(c : Cursor) -> Int32? raise @moondb.DbError {
     }
     return Some(low)
   }
-  raise @moondb.Server({
+  raise @moondb.DbError::Server({
     kind: @moondb.ErrorKind::NotSupported,
     sqlstate: None,
     code: None,
@@ -249,7 +249,7 @@ fn error_of(message : ServerMessage) -> @moondb.DbError {
     4060 | 18456 | 229 => @moondb.ErrorKind::Operational
     _ => @moondb.ErrorKind::Database
   }
-  @moondb.Server({
+  @moondb.DbError::Server({
     kind,
     sqlstate: None,
     code: Some(message.number),

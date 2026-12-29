@@ -108,11 +108,11 @@ async test "integration: with_conn returns the connection when the body raises" 
   )
   let failed = try {
     let _ : Unit = pool.with_conn(_conn => {
-      raise @moondb.QueryError("deliberate")
+      raise @moondb.DbError::QueryError("deliberate")
     })
     false
   } catch {
-    @moondb.QueryError(_) => true
+    @moondb.DbError::QueryError(_) => true
     _ => false
   }
   assert_eq(failed, true)

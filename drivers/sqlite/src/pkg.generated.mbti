@@ -2,39 +2,88 @@
 package "moonbitstack/moonsqlite"
 
 import {
-  "moonbitstack/moondb",
+  "moonbitlang/core/debug",
+  "moonbitstack/moondb/exec",
+  "moonbitstack/moondb/spec",
 }
 
 // Values
+pub fn blob_to_vec(Bytes) -> FixedArray[Float] raise @spec.DbError
+
+pub fn vec_to_blob(FixedArray[Float]) -> Bytes
 
 // Errors
 
 // Types and methods
+pub struct SqliteBulkIngest {
+  driver : SqliteDriver
+  st : Int64
+  savepoint : String
+  mut count : Int64
+  mut active : Bool
+}
+pub fn SqliteBulkIngest::abort(Self) -> Unit
+pub fn SqliteBulkIngest::finish(Self) -> @spec.ExecResult raise @spec.DbError
+pub fn SqliteBulkIngest::write_batch(Self, ArrayView[Array[@spec.Value]]) -> Unit raise @spec.DbError
+pub fn SqliteBulkIngest::write_columns(Self, Array[String], ArrayView[Array[@spec.Value]]) -> Unit raise @spec.DbError
+pub fn SqliteBulkIngest::write_row(Self, Array[@spec.Value]) -> Unit raise @spec.DbError
+pub impl @spec.BulkIngest for SqliteBulkIngest
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SqliteConfig {
+  journal_mode : String?
+  busy_timeout_ms : Int32?
+  foreign_keys : Bool
+  synchronous : String?
+  stmt_cache_capacity : Int32
+}
+pub fn SqliteConfig::default() -> Self
+pub fn SqliteConfig::equal(Self, Self) -> Bool
+pub fn SqliteConfig::not_equal(Self, Self) -> Bool
+pub fn SqliteConfig::to_repr(Self) -> @debug.Repr
+pub fn SqliteConfig::to_script(Self) -> String
+pub fn SqliteConfig::wal(busy_timeout_ms? : Int32) -> Self
+
 type SqliteCursor
 pub fn SqliteCursor::close(Self) -> Unit
-pub fn SqliteCursor::next(Self) -> @moondb.Row? raise @moondb.DbError
-pub impl @moondb.Cursor for SqliteCursor
+pub fn SqliteCursor::next(Self) -> @spec.Row? raise @spec.DbError
+pub impl @spec.Cursor for SqliteCursor
 
 pub struct SqliteDriver {
   handle : Int64
   mut closed : Bool
+  stmt_cache : @exec.StmtCache[SqliteStmt]
+  mut read_only_tx : Bool
+  mut next_sp : Int32
 }
-pub fn SqliteDriver::begin(Self) -> Unit raise @moondb.DbError
-pub fn SqliteDriver::capabilities(Self) -> @moondb.Capabilities
+pub fn SqliteDriver::apply_config(Self, SqliteConfig) -> Unit raise @spec.DbError
+pub fn SqliteDriver::begin(Self) -> Unit raise @spec.DbError
+pub fn SqliteDriver::begin_with(Self, @spec.TxOptions) -> Unit raise @spec.DbError
+pub fn SqliteDriver::bulk_ingest(Self, String) -> SqliteBulkIngest raise @spec.DbError
+pub fn SqliteDriver::bulk_insert(Self, String, Array[String]) -> SqliteBulkIngest raise @spec.DbError
+pub fn SqliteDriver::capabilities(Self) -> @spec.Capabilities
+pub fn SqliteDriver::clear_stmt_cache(Self) -> Unit
 pub fn SqliteDriver::close(Self) -> Unit
-pub fn SqliteDriver::commit(Self) -> Unit raise @moondb.DbError
-pub fn SqliteDriver::dialect(Self) -> @moondb.Dialect
-pub fn SqliteDriver::exec_script(Self, String) -> Unit raise @moondb.DbError
-pub fn SqliteDriver::execute(Self, String, Array[@moondb.Value]) -> @moondb.ExecResult raise @moondb.DbError
+pub fn SqliteDriver::commit(Self) -> Unit raise @spec.DbError
+pub fn SqliteDriver::dialect(Self) -> @spec.Dialect
+pub fn SqliteDriver::exec_cached(Self, String, Array[@spec.Value]) -> @spec.ExecResult raise @spec.DbError
+pub fn SqliteDriver::exec_script(Self, String) -> Unit raise @spec.DbError
+pub fn SqliteDriver::execute(Self, String, Array[@spec.Value]) -> @spec.ExecResult raise @spec.DbError
 pub fn SqliteDriver::is_closed(Self) -> Bool
-pub fn SqliteDriver::open(String) -> Self raise @moondb.DbError
+pub fn SqliteDriver::open(String, config? : SqliteConfig) -> Self raise @spec.DbError
 pub fn SqliteDriver::ping(Self) -> Bool
-pub fn SqliteDriver::prepare(Self, String) -> &@moondb.Stmt raise @moondb.DbError
-pub fn SqliteDriver::prepare_stmt(Self, String) -> SqliteStmt raise @moondb.DbError
-pub fn SqliteDriver::query(Self, String, Array[@moondb.Value]) -> Array[@moondb.Row] raise @moondb.DbError
-pub fn SqliteDriver::query_stream(Self, String, Array[@moondb.Value]) -> &@moondb.Cursor raise @moondb.DbError
-pub fn SqliteDriver::rollback(Self) -> Unit raise @moondb.DbError
-pub impl @moondb.Driver for SqliteDriver
+pub fn SqliteDriver::prepare(Self, String) -> &@spec.Stmt raise @spec.DbError
+pub fn SqliteDriver::prepare_stmt(Self, String) -> SqliteStmt raise @spec.DbError
+pub fn SqliteDriver::query(Self, String, Array[@spec.Value]) -> Array[@spec.Row] raise @spec.DbError
+pub fn SqliteDriver::query_cached(Self, String, Array[@spec.Value]) -> Array[@spec.Row] raise @spec.DbError
+pub fn SqliteDriver::query_stream(Self, String, Array[@spec.Value]) -> &@spec.Cursor raise @spec.DbError
+pub fn SqliteDriver::rollback(Self) -> Unit raise @spec.DbError
+pub fn SqliteDriver::spec(Self) -> @spec.DialectSpec
+pub fn SqliteDriver::stmt_cache_evictions(Self) -> Int64
+pub fn SqliteDriver::stmt_cache_hits(Self) -> Int64
+pub fn SqliteDriver::stmt_cache_len(Self) -> Int32
+pub fn SqliteDriver::stmt_cache_misses(Self) -> Int64
+pub impl @spec.Driver for SqliteDriver
 
 pub struct SqliteStmt {
   driver : SqliteDriver
@@ -44,10 +93,18 @@ pub struct SqliteStmt {
   cols : Array[String]
   mut closed : Bool
 }
+pub fn SqliteStmt::bind(Self, Array[@spec.Value]) -> Unit raise @spec.DbError
+pub fn SqliteStmt::bind_named(Self, Map[String, @spec.Value]) -> Unit raise @spec.DbError
+pub fn SqliteStmt::close(Self) -> Unit
+pub fn SqliteStmt::execute(Self) -> @spec.ExecResult raise @spec.DbError
+pub fn SqliteStmt::params(Self) -> Array[String]
+pub fn SqliteStmt::query(Self) -> Array[@spec.Row] raise @spec.DbError
+pub fn SqliteStmt::query_stream(Self) -> &@spec.Cursor raise @spec.DbError
+pub fn SqliteStmt::sql(Self) -> String
 
 type SqliteStmtCursor
 pub fn SqliteStmtCursor::close(Self) -> Unit
-pub fn SqliteStmtCursor::next(Self) -> @moondb.Row? raise @moondb.DbError
+pub fn SqliteStmtCursor::next(Self) -> @spec.Row? raise @spec.DbError
 
 // Type aliases
 

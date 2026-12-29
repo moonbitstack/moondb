@@ -42,18 +42,18 @@ test "integration: real MySQL CREATE/INSERT/SELECT roundtrip" {
     [],
   )
   let r1 = db.execute("INSERT INTO t_moon_mysql VALUES (?, ?)", [
-    @moondb.Int(1),
-    @moondb.Text("a"),
+    @moondb.Value::Int(1),
+    @moondb.Value::Text("a"),
   ])
   assert_eq(r1.rows_affected, 1L)
   // UTF-8 text and an embedded single quote exercise the escaping path.
   let _ = db.execute("INSERT INTO t_moon_mysql VALUES (?, ?)", [
-    @moondb.Int(2),
-    @moondb.Text("béta"),
+    @moondb.Value::Int(2),
+    @moondb.Value::Text("béta"),
   ])
   let _ = db.execute("INSERT INTO t_moon_mysql VALUES (?, ?)", [
-    @moondb.Int(3),
-    @moondb.Text("a'b"),
+    @moondb.Value::Int(3),
+    @moondb.Value::Text("a'b"),
   ])
   let rows = db.query("SELECT id, name FROM t_moon_mysql ORDER BY id", [])
   assert_eq(rows.length(), 3)
@@ -102,19 +102,19 @@ test "integration: every Value type round-trips through MySQL" {
   let _ = db.execute(
     "INSERT INTO t_moon_types VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     [
-      @moondb.Int(1),
-      @moondb.Int(-2147483648),
-      @moondb.Int64(9223372036854775807L),
-      @moondb.Double(-2.5),
-      @moondb.Text("héllo 世界"),
-      @moondb.Text(""),
-      @moondb.Blob(blob),
-      @moondb.Null,
+      @moondb.Value::Int(1),
+      @moondb.Value::Int(-2147483648),
+      @moondb.Value::Int64(9223372036854775807L),
+      @moondb.Value::Double(-2.5),
+      @moondb.Value::Text("héllo 世界"),
+      @moondb.Value::Text(""),
+      @moondb.Value::Blob(blob),
+      @moondb.Value::Null,
     ],
   )
   let rows = db.query(
     "SELECT i, big, d, t, e, raw, n FROM t_moon_types WHERE id = ?",
-    [@moondb.Int(1)],
+    [@moondb.Value::Int(1)],
   )
   assert_eq(rows.length(), 1)
   assert_eq(rows[0].int_by("i"), -2147483648)
@@ -141,9 +141,11 @@ test "integration: MySQL error surface — syntax and duplicate key" {
   assert_eq(syntax, true)
   let _ = db.execute("DROP TABLE IF EXISTS t_moon_uq", [])
   let _ = db.execute("CREATE TABLE t_moon_uq (id INT PRIMARY KEY)", [])
-  let _ = db.execute("INSERT INTO t_moon_uq VALUES (?)", [@moondb.Int(1)])
+  let _ = db.execute("INSERT INTO t_moon_uq VALUES (?)", [@moondb.Value::Int(1)])
   let dup = try {
-    let _ = db.execute("INSERT INTO t_moon_uq VALUES (?)", [@moondb.Int(1)])
+    let _ = db.execute("INSERT INTO t_moon_uq VALUES (?)", [
+      @moondb.Value::Int(1),
+    ])
     false
   } catch {
     _ => true
@@ -171,12 +173,16 @@ async test "integration: MySQL transactions commit and roll back" {
   // InnoDB is required for transactional DDL rollback semantics.
   let _ = conn.execute("CREATE TABLE t_moon_tx (n INT) ENGINE=InnoDB", [])
   conn.begin()
-  let _ = conn.execute("INSERT INTO t_moon_tx VALUES (?)", [@moondb.Int(1)])
+  let _ = conn.execute("INSERT INTO t_moon_tx VALUES (?)", [
+    @moondb.Value::Int(1),
+  ])
   conn.rollback()
   let after_rollback = conn.query("SELECT COUNT(*) FROM t_moon_tx", [])
   assert_eq(after_rollback[0].int64(0), 0L)
   conn.begin()
-  let _ = conn.execute("INSERT INTO t_moon_tx VALUES (?)", [@moondb.Int(2)])
+  let _ = conn.execute("INSERT INTO t_moon_tx VALUES (?)", [
+    @moondb.Value::Int(2),
+  ])
   conn.commit()
   let after_commit = conn.query("SELECT n FROM t_moon_tx", [])
   assert_eq(after_commit.length(), 1)
@@ -208,8 +214,8 @@ async test "integration: MySQL query_stream yields rows incrementally and matche
   )
   for i in 1..<6 {
     let _ = conn.execute("INSERT INTO t_moon_stream VALUES (?, ?)", [
-      @moondb.Int(i),
-      @moondb.Text("n" + i.to_string()),
+      @moondb.Value::Int(i),
+      @moondb.Value::Text("n" + i.to_string()),
     ])
   }
   let stream = conn.query_stream(

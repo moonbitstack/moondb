@@ -1,15 +1,9 @@
 // Copyright 2026 Leo Cheng
 // SPDX-License-Identifier: Apache-2.0
 
-// The wasm backend against a real engine. Each test opens an in-memory database in the
-// WebAssembly module and drives it through `@moondb.Driver`, so a broken bridge — a value
-// that never reached the engine, a column read off the wrong vector, a promise left
-// unawaited — turns these red. Run with `moon test --target js` after
-// `scripts/fetch_engine.sh` has put the engine in place.
+// The wasm backend against a real engine.
 
 ///|
-/// An in-memory database, or `None` when the engine has not been fetched — the same
-/// arrangement the native tests use for the shared library.
 async fn open_mem() -> @moonduckdb.DuckdbDriver? {
   Some(@moonduckdb.DuckdbDriver::open(":memory:")) catch {
     _ => None
@@ -22,13 +16,13 @@ async test "duckdb wasm: CREATE / INSERT / SELECT reaches the engine" {
   db.execute("CREATE TABLE users (id INTEGER, name VARCHAR, age INTEGER)", [])
   |> ignore
   let r1 = db.execute("INSERT INTO users VALUES (?, ?, ?)", [
-    @moondb.Int(1),
-    @moondb.Text("alice"),
-    @moondb.Int(30),
+    @moondb.Value::Int(1),
+    @moondb.Value::Text("alice"),
+    @moondb.Value::Int(30),
   ])
   assert_eq(r1.rows_affected, 1L)
   let rows = db.query("SELECT name, age FROM users WHERE age > ?", [
-    @moondb.Int(18),
+    @moondb.Value::Int(18),
   ])
   assert_eq(rows.length(), 1)
   assert_eq(rows[0].text(0), "alice")
@@ -49,8 +43,6 @@ async test "duckdb wasm: an analytical query runs" {
   )
   assert_eq(rows.length(), 2)
   assert_eq(rows[0].text(0), "east")
-  // `sum` of an INTEGER is a HUGEINT, which has no `Value` case of its own: it comes back
-  // as its text form, exactly as it does from the native backend.
   assert_eq(rows[0].text(1), "15")
   assert_eq(rows[1].text(1), "7")
   db.close()
@@ -66,12 +58,12 @@ async test "duckdb wasm: every storage class crosses the boundary" {
   |> ignore
   let big = Bytes::make(1024, b'\x5A')
   db.execute("INSERT INTO v VALUES (?, ?, ?, ?, ?, ?)", [
-    @moondb.Int(-2147483648),
-    @moondb.Int64(9000000000L),
-    @moondb.Double(1.5),
-    @moondb.Text("Nova \u{1F600}"),
-    @moondb.Blob(big),
-    @moondb.Bool(true),
+    @moondb.Value::Int(-2147483648),
+    @moondb.Value::Int64(9000000000L),
+    @moondb.Value::Double(1.5),
+    @moondb.Value::Text("Nova \u{1F600}"),
+    @moondb.Value::Blob(big),
+    @moondb.Value::Bool(true),
   ])
   |> ignore
   db.execute("INSERT INTO v VALUES (NULL, NULL, NULL, NULL, NULL, NULL)", [])
@@ -82,8 +74,8 @@ async test "duckdb wasm: every storage class crosses the boundary" {
   )
   assert_eq(rows.length(), 2)
   assert_eq(rows[0].int(0), -2147483648)
-  assert_eq(rows[0].values[1], @moondb.Int64(9000000000L))
-  assert_eq(rows[0].values[2], @moondb.Double(1.5))
+  assert_eq(rows[0].values[1], @moondb.Value::Int64(9000000000L))
+  assert_eq(rows[0].values[2], @moondb.Value::Double(1.5))
   assert_eq(rows[0].text(3), "Nova \u{1F600}")
   assert_eq(rows[0].blob(4).length(), 1024)
   assert_eq(rows[0].blob(4)[1023], b'\x5A')
@@ -98,9 +90,9 @@ async test "duckdb wasm: a prepared handle runs twice with new values" {
   guard open_mem() is Some(db) else { return }
   db.execute("CREATE TABLE t (id INTEGER, n VARCHAR)", []) |> ignore
   let stmt = db.prepare("INSERT INTO t VALUES (?, ?)")
-  stmt.bind([@moondb.Int(1), @moondb.Text("one")])
+  stmt.bind([@moondb.Value::Int(1), @moondb.Value::Text("one")])
   stmt.execute() |> ignore
-  stmt.bind([@moondb.Int(2), @moondb.Text("two")])
+  stmt.bind([@moondb.Value::Int(2), @moondb.Value::Text("two")])
   stmt.execute() |> ignore
   assert_eq(stmt.sql(), "INSERT INTO t VALUES (?, ?)")
   stmt.close()
@@ -140,8 +132,6 @@ async test "duckdb wasm: a constraint violation is Integrity" {
   match failure {
     None => assert_eq("accepted", "refused")
     Some(e) => {
-      // DuckDB prefixes the message with `Constraint Error`; that is the only structured
-      // fact it offers, and it is what the class is read from on both backends.
       assert_eq(e.kind(), @moondb.ErrorKind::Integrity)
       assert_eq(e.to_string().contains("Constraint Error"), true)
     }
@@ -190,7 +180,6 @@ async test "duckdb wasm: a statement after close is Closed, not a crash" {
 async test "duckdb wasm: a decimal comes back in the engine's text form" {
   guard open_mem() is Some(db) else { return }
   let rows = db.query("SELECT CAST(1.5 AS DECIMAL(10,3)) AS d", [])
-  // The native backend asks `duckdb_value_varchar` for the same cell and gets `1.500`.
   assert_eq(rows[0].text(0), "1.500")
   db.close()
 }

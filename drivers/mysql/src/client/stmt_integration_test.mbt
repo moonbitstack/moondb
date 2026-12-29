@@ -48,13 +48,13 @@ async test "integration: a prepared handle binds by name and re-runs" {
   assert_eq(insert.params(), ["id", "name"])
   for i in 1..<4 {
     let args : Map[String, @moondb.Value] = Map([])
-    args.set("id", @moondb.Int(i))
-    args.set("name", @moondb.Text("n" + i.to_string()))
+    args.set("id", @moondb.Value::Int(i))
+    args.set("name", @moondb.Value::Text("n" + i.to_string()))
     insert.bind_named(args)
     assert_eq(insert.execute().rows_affected, 1L)
   }
   let select = conn.prepare("SELECT name FROM moon_my_stmt WHERE id = ?")
-  select.bind([@moondb.Int(2)])
+  select.bind([@moondb.Value::Int(2)])
   let rows = select.query()
   assert_eq(rows.length(), 1)
   assert_eq(rows[0].text(0), "n2")
@@ -64,7 +64,7 @@ async test "integration: a prepared handle binds by name and re-runs" {
     select.query() |> ignore
     "ran"
   } catch {
-    @moondb.Closed => "closed"
+    @moondb.DbError::Closed => "closed"
     _ => "other"
   }
   assert_eq(after, "closed")

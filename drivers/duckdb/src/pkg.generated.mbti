@@ -2,50 +2,79 @@
 package "moonbitstack/moonduckdb"
 
 import {
-  "moonbitstack/moondb",
+  "moonbitstack/moondb/spec",
 }
 
 // Values
+pub fn encode_arrow_ipc(Array[@spec.Row]) -> Array[BytesView]
+
+pub fn format_vector(FixedArray[Float]) -> String
 
 // Errors
 
 // Types and methods
+pub struct DuckdbAppender {
+  driver : DuckdbDriver
+  table : String
+  mut columns : Array[String]
+  mut buffer : Array[Array[@spec.Value]]
+  batch_size : Int32
+  mut rows_written : Int64
+  mut in_txn : Bool
+  mut closed : Bool
+}
+pub fn DuckdbAppender::abort(Self) -> Unit
+pub fn DuckdbAppender::finish(Self) -> @spec.ExecResult raise @spec.DbError
+pub fn DuckdbAppender::is_closed(Self) -> Bool
+pub fn DuckdbAppender::new(DuckdbDriver, String, batch_size? : Int32) -> Self raise @spec.DbError
+pub fn DuckdbAppender::row_count(Self) -> Int64
+pub fn DuckdbAppender::table(Self) -> String
+pub fn DuckdbAppender::write_batch(Self, ArrayView[Array[@spec.Value]]) -> Unit raise @spec.DbError
+pub fn DuckdbAppender::write_columns(Self, Array[String], ArrayView[Array[@spec.Value]]) -> Unit raise @spec.DbError
+pub fn DuckdbAppender::write_row(Self, Array[@spec.Value]) -> Unit raise @spec.DbError
+pub impl @spec.BulkIngest for DuckdbAppender
+
 pub struct DuckdbDriver {
   handle : Int64
   mut closed : Bool
 }
-pub fn DuckdbDriver::begin(Self) -> Unit raise @moondb.DbError
-pub fn DuckdbDriver::capabilities(Self) -> @moondb.Capabilities
+pub fn DuckdbDriver::appender(Self, String, batch_size? : Int32) -> DuckdbAppender raise @spec.DbError
+pub fn DuckdbDriver::begin(Self) -> Unit raise @spec.DbError
+pub fn DuckdbDriver::begin_with(Self, @spec.TxOptions) -> Unit raise @spec.DbError
+pub fn DuckdbDriver::capabilities(Self) -> @spec.Capabilities
 pub fn DuckdbDriver::close(Self) -> Unit
-pub fn DuckdbDriver::commit(Self) -> Unit raise @moondb.DbError
-pub fn DuckdbDriver::dialect(Self) -> @moondb.Dialect
-pub fn DuckdbDriver::exec_script(Self, String) -> Unit raise @moondb.DbError
-pub fn DuckdbDriver::execute(Self, String, Array[@moondb.Value]) -> @moondb.ExecResult raise @moondb.DbError
+pub fn DuckdbDriver::commit(Self) -> Unit raise @spec.DbError
+pub fn DuckdbDriver::dialect(Self) -> @spec.Dialect
+pub fn DuckdbDriver::exec_script(Self, String) -> Unit raise @spec.DbError
+pub fn DuckdbDriver::execute(Self, String, Array[@spec.Value]) -> @spec.ExecResult raise @spec.DbError
 pub fn DuckdbDriver::is_closed(Self) -> Bool
-pub fn DuckdbDriver::open(String) -> Self raise @moondb.DbError
+pub fn DuckdbDriver::open(String) -> Self raise @spec.DbError
 pub fn DuckdbDriver::ping(Self) -> Bool
-pub fn DuckdbDriver::prepare(Self, String) -> &@moondb.Stmt raise @moondb.DbError
-pub fn DuckdbDriver::query(Self, String, Array[@moondb.Value]) -> Array[@moondb.Row] raise @moondb.DbError
-pub fn DuckdbDriver::query_stream(Self, String, Array[@moondb.Value]) -> &@moondb.Cursor raise @moondb.DbError
-pub fn DuckdbDriver::rollback(Self) -> Unit raise @moondb.DbError
-pub impl @moondb.Driver for DuckdbDriver
+pub fn DuckdbDriver::prepare(Self, String) -> &@spec.Stmt raise @spec.DbError
+pub fn DuckdbDriver::query(Self, String, Array[@spec.Value]) -> Array[@spec.Row] raise @spec.DbError
+pub async fn DuckdbDriver::query_arrow_ipc(Self, String, Array[@spec.Value]) -> Array[BytesView] raise @spec.DbError
+pub fn DuckdbDriver::query_stream(Self, String, Array[@spec.Value]) -> &@spec.Cursor raise @spec.DbError
+pub fn DuckdbDriver::rollback(Self) -> Unit raise @spec.DbError
+pub fn DuckdbDriver::spec(Self) -> @spec.DialectSpec
+pub impl @spec.AsyncArrowSource for DuckdbDriver
+pub impl @spec.Driver for DuckdbDriver
 
 pub struct DuckdbStmt {
   handle : Int64
   sql : String
-  mut params : Array[@moondb.Value]
+  mut params : Array[@spec.Value]
   mut closed : Bool
 }
-pub fn DuckdbStmt::bind(Self, Array[@moondb.Value]) -> Unit raise @moondb.DbError
-pub fn DuckdbStmt::bind_named(Self, Map[String, @moondb.Value]) -> Unit raise @moondb.DbError
+pub fn DuckdbStmt::bind(Self, Array[@spec.Value]) -> Unit raise @spec.DbError
+pub fn DuckdbStmt::bind_named(Self, Map[String, @spec.Value]) -> Unit raise @spec.DbError
 pub fn DuckdbStmt::close(Self) -> Unit
-pub fn DuckdbStmt::execute(Self) -> @moondb.ExecResult raise @moondb.DbError
-pub fn DuckdbStmt::new(Int64, String) -> Self raise @moondb.DbError
+pub fn DuckdbStmt::execute(Self) -> @spec.ExecResult raise @spec.DbError
+pub fn DuckdbStmt::new(Int64, String) -> Self raise @spec.DbError
 pub fn DuckdbStmt::params(Self) -> Array[String]
-pub fn DuckdbStmt::query(Self) -> Array[@moondb.Row] raise @moondb.DbError
-pub fn DuckdbStmt::query_stream(Self) -> &@moondb.Cursor raise @moondb.DbError
+pub fn DuckdbStmt::query(Self) -> Array[@spec.Row] raise @spec.DbError
+pub fn DuckdbStmt::query_stream(Self) -> &@spec.Cursor raise @spec.DbError
 pub fn DuckdbStmt::sql(Self) -> String
-pub impl @moondb.Stmt for DuckdbStmt
+pub impl @spec.Stmt for DuckdbStmt
 
 // Type aliases
 

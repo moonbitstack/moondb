@@ -82,8 +82,8 @@ async test "integration: the text and binary protocols agree column by column" {
   // `JSON` is `LONGTEXT` with a validity check, so it hands back the text as written
   // and reads as `Text`. Both protocols agree on whichever the server does.
   match binary_rows[0].values[18] {
-    @moondb.Json(body) => assert_eq(body, "{\"a\": 1, \"b\": 2}")
-    @moondb.Text(body) => assert_eq(body, "{\"b\": 2, \"a\": 1}")
+    @moondb.Value::Json(body) => assert_eq(body, "{\"a\": 1, \"b\": 2}")
+    @moondb.Value::Text(body) => assert_eq(body, "{\"b\": 2, \"a\": 1}")
     other => fail("a JSON column read back as " + other.kind())
   }
   assert_eq(binary_rows[1].is_null(4), true)

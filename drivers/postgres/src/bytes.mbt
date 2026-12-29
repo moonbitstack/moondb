@@ -30,7 +30,7 @@ fn ByteReader::new(data : Bytes) -> ByteReader {
 ///|
 fn ByteReader::u8(self : ByteReader) -> Int32 raise DbError {
   guard self.pos < self.data.length() else {
-    raise QueryError("protocol: read past end of message")
+    raise @moondb.DbError::QueryError("protocol: read past end of message")
   }
   let v = self.data[self.pos].to_int()
   self.pos += 1
@@ -42,7 +42,7 @@ fn ByteReader::u8(self : ByteReader) -> Int32 raise DbError {
 /// multi-byte field in the PostgreSQL wire protocol is encoded).
 fn ByteReader::i16(self : ByteReader) -> Int32 raise DbError {
   guard @fixed.read_i16(self.data[:], at=self.pos) is Some(v) else {
-    raise QueryError("protocol: read past end of message")
+    raise @moondb.DbError::QueryError("protocol: read past end of message")
   }
   self.pos += 2
   v
@@ -52,7 +52,7 @@ fn ByteReader::i16(self : ByteReader) -> Int32 raise DbError {
 /// Read a big-endian signed 32-bit integer.
 fn ByteReader::i32(self : ByteReader) -> Int32 raise DbError {
   guard @fixed.read_i32(self.data[:], at=self.pos) is Some(v) else {
-    raise QueryError("protocol: read past end of message")
+    raise @moondb.DbError::QueryError("protocol: read past end of message")
   }
   self.pos += 4
   v
@@ -65,7 +65,7 @@ fn ByteReader::take(self : ByteReader, n : Int32) -> Bytes raise DbError {
   // overflows for a large one and the guard passes, after which the slice runs
   // backwards and aborts the process rather than raising — subtract instead.
   guard n >= 0 && n <= self.data.length() - self.pos else {
-    raise QueryError("protocol: read past end of message")
+    raise @moondb.DbError::QueryError("protocol: read past end of message")
   }
   let out = self.data[self.pos:self.pos + n].to_owned()
   self.pos += n
@@ -83,7 +83,7 @@ fn ByteReader::cstring(self : ByteReader) -> String raise DbError {
       return s
     }
   }
-  raise QueryError("protocol: unterminated C string")
+  raise @moondb.DbError::QueryError("protocol: unterminated C string")
 }
 
 ///|

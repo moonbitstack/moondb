@@ -65,13 +65,13 @@ pub async fn SqlServerConn::connect(
 ) -> SqlServerConn raise @moondb.DbError {
   let addr = @socket.Addr::resolve(host, port~) catch {
     _ =>
-      raise @moondb.ConnectError(
+      raise @moondb.DbError::ConnectError(
         "cannot resolve " + host + ":" + port.to_string(),
       )
   }
   let sock = @socket.Tcp::connect(addr) catch {
     _ =>
-      raise @moondb.ConnectError(
+      raise @moondb.DbError::ConnectError(
         "cannot connect to " + host + ":" + port.to_string(),
       )
   }
@@ -108,7 +108,7 @@ pub async fn SqlServerConn::connect(
   if !strict && (negotiated == 1 || negotiated == 3) {
     wire.start_tls(config, host)
   } else if negotiated == 3 && encrypt {
-    raise @moondb.ConnectError(
+    raise @moondb.DbError::ConnectError(
       "tds: the server requires encryption and the TLS handshake did not run",
     )
   }
@@ -128,7 +128,7 @@ pub async fn SqlServerConn::connect(
   let (_, login_answer) = wire.read_message()
   let outcome = parse_response(login_answer)
   match outcome.failure {
-    Some(detail) => raise @moondb.ConnectError(detail.text)
+    Some(detail) => raise @moondb.DbError::ConnectError(detail.text)
     None => ()
   }
   let conn = {
@@ -165,7 +165,7 @@ fn SqlServerConn::check_open(
   self : SqlServerConn,
 ) -> Unit raise @moondb.DbError {
   if self.closed {
-    raise @moondb.Closed
+    raise @moondb.DbError::Closed
   }
 }
 
@@ -207,7 +207,7 @@ async fn SqlServerConn::run(
     let rewritten = rewrite(sql)
     let slots = count_placeholders(sql)
     if slots != params.length() {
-      raise @moondb.TypeError(
+      raise @moondb.DbError::TypeError(
         "statement has " +
         slots.to_string() +
         " placeholders but " +
@@ -260,8 +260,61 @@ pub impl @moondb.AsyncDriver for SqlServerConn with fn query(self, sql, params) 
 }
 
 ///|
+pub fn isolation_sql(level : @moondb.IsolationLevel) -> String {
+  match level {
+    @moondb.IsolationLevel::ReadUncommitted =>
+      "SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED"
+    @moondb.IsolationLevel::ReadCommitted =>
+      "SET TRANSACTION ISOLATION LEVEL READ COMMITTED"
+    @moondb.IsolationLevel::RepeatableRead =>
+      "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"
+    @moondb.IsolationLevel::Serializable =>
+      "SET TRANSACTION ISOLATION LEVEL SERIALIZABLE"
+    @moondb.IsolationLevel::Snapshot =>
+      "SET TRANSACTION ISOLATION LEVEL SNAPSHOT"
+  }
+}
+
+///|
+pub fn savepoint_sql(name : String) -> String {
+  @moondb.sqlserver_spec.savepoint_begin +
+  @moondb.sqlserver_spec.quote_ident(name)
+}
+
+///|
+pub fn rollback_savepoint_sql(name : String) -> String {
+  @moondb.sqlserver_spec.savepoint_rollback +
+  @moondb.sqlserver_spec.quote_ident(name)
+}
+
+///|
+pub async fn SqlServerConn::savepoint(
+  self : SqlServerConn,
+  name : String,
+) -> Unit raise @moondb.DbError {
+  self.run(savepoint_sql(name), []) |> ignore
+}
+
+///|
+pub async fn SqlServerConn::rollback_to(
+  self : SqlServerConn,
+  name : String,
+) -> Unit raise @moondb.DbError {
+  self.run(rollback_savepoint_sql(name), []) |> ignore
+}
+
+///|
 pub impl @moondb.AsyncDriver for SqlServerConn with fn begin(self) {
   self.run("BEGIN TRANSACTION", []) |> ignore
+}
+
+///|
+pub impl @moondb.AsyncDriver for SqlServerConn with fn begin_with(self, options) {
+  let sql = match options.isolation {
+    Some(level) => isolation_sql(level) + "; BEGIN TRANSACTION"
+    None => "BEGIN TRANSACTION"
+  }
+  self.run(sql, []) |> ignore
 }
 
 ///|
@@ -317,6 +370,11 @@ pub impl @moondb.AsyncDriver for SqlServerConn with fn dialect(_self) {
 }
 
 ///|
+pub impl @moondb.AsyncDriver for SqlServerConn with fn spec(_self) {
+  @moondb.sqlserver_spec
+}
+
+///|
 pub impl @moondb.AsyncDriver for SqlServerConn with fn capabilities(_self) {
   @moondb.Capabilities::for_dialect(@moondb.Dialect::Sqlserver)
 }
@@ -326,12 +384,14 @@ pub extend SqlServerConn with @moondb.AsyncDriver::{
   execute,
   query,
   begin,
+  begin_with,
   commit,
   rollback,
   close,
   ping,
   prepare,
   dialect,
+  spec,
   capabilities,
   query_stream,
 }

@@ -7,9 +7,9 @@ async test "a prepared handle is the driver's own, not a buffered re-run" {
   let db = @blocking.Blocking::new(driver)
   let stmt = db.prepare("INSERT INTO hero VALUES (?)")
   assert_eq(driver.probe.prepares, 1)
-  stmt.bind([@moondb.Int(1)])
+  stmt.bind([@moondb.Value::Int(1)])
   stmt.execute() |> ignore
-  stmt.bind([@moondb.Int(2), @moondb.Int(3)])
+  stmt.bind([@moondb.Value::Int(2), @moondb.Value::Int(3)])
   assert_eq(stmt.execute().rows_affected, 2)
   // The default handle would have asked the driver to execute the text twice.
   assert_eq(driver.probe.executes, 0)
@@ -39,7 +39,7 @@ async test "a closed handle refuses, as the wrapped driver decides" {
     stmt.query() |> ignore
     false
   } catch {
-    @moondb.Closed => true
+    @moondb.DbError::Closed => true
     _ => false
   }
   assert_true(refused)
@@ -50,7 +50,7 @@ async test "a prepared handle streams through the wrapped statement's cursor" {
   let driver = ProbeDriver::new(@moondb.Dialect::Sqlite)
   let db = @blocking.Blocking::new(driver)
   let stmt = db.prepare("SELECT name FROM hero")
-  stmt.bind([@moondb.Text("Nova")])
+  stmt.bind([@moondb.Value::Text("Nova")])
   let cursor = stmt.query_stream()
   // Nothing is read until the caller asks, which a materialising bridge could not say.
   assert_eq(driver.probe.steps, 0)

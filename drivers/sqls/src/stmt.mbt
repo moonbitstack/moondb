@@ -34,7 +34,7 @@ fn SqlServerStmt::check_open(
   self : SqlServerStmt,
 ) -> Unit raise @moondb.DbError {
   if self.closed {
-    raise @moondb.Closed
+    raise @moondb.DbError::Closed
   }
 }
 
@@ -47,7 +47,7 @@ async fn SqlServerStmt::ensure_plan(
 ) -> Unit raise @moondb.DbError {
   let slots = count_placeholders(self.sql)
   if slots != self.params.length() {
-    raise @moondb.TypeError(
+    raise @moondb.DbError::TypeError(
       "statement has " +
       slots.to_string() +
       " placeholders but " +

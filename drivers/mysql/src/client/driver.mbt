@@ -51,13 +51,13 @@ pub fn MysqlDriver::new(
 /// the coarse `@moondb.DbError` the contract speaks.
 fn to_db_error(e : Error) -> @moondb.DbError {
   match e {
-    @moondb.Closed => @moondb.Closed
-    @moondb.ConnectError(m) => @moondb.ConnectError(m)
-    @moondb.QueryError(m) => @moondb.QueryError(m)
-    @moondb.TypeError(m) => @moondb.TypeError(m)
-    @moondb.Server(d) => @moondb.Server(d)
+    @moondb.DbError::Closed => @moondb.DbError::Closed
+    @moondb.DbError::ConnectError(m) => @moondb.DbError::ConnectError(m)
+    @moondb.DbError::QueryError(m) => @moondb.DbError::QueryError(m)
+    @moondb.DbError::TypeError(m) => @moondb.DbError::TypeError(m)
+    @moondb.DbError::Server(d) => @moondb.DbError::Server(d)
     @moonmysql.ServerError(code, state, msg) =>
-      @moondb.Server(@moondb.ServerDetail::{
+      @moondb.DbError::Server(@moondb.ServerDetail::{
         kind: classify_mysql(code, state),
         sqlstate: if state == "" {
           None
@@ -71,8 +71,8 @@ fn to_db_error(e : Error) -> @moondb.DbError {
         severity: None,
       })
     @moonmysql.ProtocolError(_) | @moonmysql.UnsupportedError(_) =>
-      @moondb.QueryError(e.to_string())
-    _ => @moondb.ConnectError(e.to_string())
+      @moondb.DbError::QueryError(e.to_string())
+    _ => @moondb.DbError::ConnectError(e.to_string())
   }
 }
 
@@ -85,13 +85,14 @@ fn classify_mysql(code : Int32, state : String) -> @moondb.ErrorKind {
     return @moondb.classify_sqlstate(state)
   }
   match code {
-    1022 | 1048 | 1062 | 1169 | 1216 | 1217 | 1451 | 1452 => @moondb.Integrity
+    1022 | 1048 | 1062 | 1169 | 1216 | 1217 | 1451 | 1452 =>
+      @moondb.ErrorKind::Integrity
     1040 | 1041 | 1045 | 1203 | 1205 | 1213 | 1698 | 2006 | 2013 =>
-      @moondb.Operational
-    1044 | 1049 | 1054 | 1064 | 1146 | 1149 => @moondb.Programming
-    1264 | 1265 | 1366 | 1406 => @moondb.Data
-    1235 | 1295 => @moondb.NotSupported
-    _ => @moondb.Database
+      @moondb.ErrorKind::Operational
+    1044 | 1049 | 1054 | 1064 | 1146 | 1149 => @moondb.ErrorKind::Programming
+    1264 | 1265 | 1366 | 1406 => @moondb.ErrorKind::Data
+    1235 | 1295 => @moondb.ErrorKind::NotSupported
+    _ => @moondb.ErrorKind::Database
   }
 }
 
@@ -102,7 +103,7 @@ fn[T] MysqlDriver::with_conn(
   self : MysqlDriver,
   op : async (MysqlConn) -> T,
 ) -> T raise @moondb.DbError {
-  let slot : Ref[Result[T, @moondb.DbError]] = Ref(Err(@moondb.Closed))
+  let slot : Ref[Result[T, @moondb.DbError]] = Ref(Err(@moondb.DbError::Closed))
   @async.run_async_main(() => {
     @async.with_task_group(_g => {
       slot.val = try {
@@ -150,17 +151,25 @@ pub impl @moondb.Driver for MysqlDriver with fn query(
 
 ///|
 pub impl @moondb.Driver for MysqlDriver with fn begin(_self : MysqlDriver) -> Unit raise @moondb.DbError {
-  raise @moondb.QueryError(TXN_UNSUPPORTED)
+  raise @moondb.DbError::QueryError(TXN_UNSUPPORTED)
+}
+
+///|
+pub impl @moondb.Driver for MysqlDriver with fn begin_with(
+  _self : MysqlDriver,
+  _opts : @moondb.TxOptions,
+) -> Unit raise @moondb.DbError {
+  raise @moondb.DbError::QueryError(TXN_UNSUPPORTED)
 }
 
 ///|
 pub impl @moondb.Driver for MysqlDriver with fn commit(_self : MysqlDriver) -> Unit raise @moondb.DbError {
-  raise @moondb.QueryError(TXN_UNSUPPORTED)
+  raise @moondb.DbError::QueryError(TXN_UNSUPPORTED)
 }
 
 ///|
 pub impl @moondb.Driver for MysqlDriver with fn rollback(_self : MysqlDriver) -> Unit raise @moondb.DbError {
-  raise @moondb.QueryError(TXN_UNSUPPORTED)
+  raise @moondb.DbError::QueryError(TXN_UNSUPPORTED)
 }
 
 ///|
@@ -168,8 +177,6 @@ pub impl @moondb.Driver for MysqlDriver with fn close(_self : MysqlDriver) -> Un
   // Reconnect-per-call keeps no socket open between calls; nothing to release.
 
 }
-
-///|
 
 ///|
 /// This driver speaks MySQL: positional `?`, savepoints, unsigned 64-bit columns
@@ -180,9 +187,15 @@ pub impl @moondb.Driver for MysqlDriver with fn dialect(_self) {
 }
 
 ///|
+pub impl @moondb.Driver for MysqlDriver with fn spec(_self) {
+  @moondb.mysql_spec
+}
+
+///|
 pub extend MysqlDriver with @moondb.Driver::{
   execute,
   begin,
+  begin_with,
   ping,
   close,
   query_stream,
@@ -190,6 +203,7 @@ pub extend MysqlDriver with @moondb.Driver::{
   query,
   rollback,
   dialect,
+  spec,
   capabilities,
   prepare,
 }
@@ -234,6 +248,16 @@ pub impl @moondb.AsyncDriver for MysqlConn with fn query_stream(
 ///|
 pub impl @moondb.AsyncDriver for MysqlConn with fn begin(self : MysqlConn) -> Unit raise @moondb.DbError {
   MysqlConn::begin(self) catch {
+    e => raise to_db_error(e)
+  }
+}
+
+///|
+pub impl @moondb.AsyncDriver for MysqlConn with fn begin_with(
+  self : MysqlConn,
+  opts : @moondb.TxOptions,
+) -> Unit raise @moondb.DbError {
+  MysqlConn::begin_with(self, opts) catch {
     e => raise to_db_error(e)
   }
 }
@@ -288,6 +312,11 @@ pub impl @moondb.AsyncDriver for MysqlConn with fn dialect(_self) {
 }
 
 ///|
+pub impl @moondb.AsyncDriver for MysqlConn with fn spec(_self) {
+  @moondb.mysql_spec
+}
+
+///|
 /// Prepare the statement on this connection and hand back the handle. A prepared
 /// statement lives on the connection that owns the socket, which is why this is the
 /// async path and not the reconnect-per-call adapter's.
@@ -301,6 +330,7 @@ pub impl @moondb.AsyncDriver for MysqlConn with fn prepare(self, sql) {
 pub extend MysqlConn with @moondb.AsyncDriver::{
   ping,
   dialect,
+  spec,
   capabilities,
   prepare,
 }

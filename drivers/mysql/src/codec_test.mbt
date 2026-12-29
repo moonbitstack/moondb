@@ -238,16 +238,18 @@ test "text rows: NULL sentinel, bigint, and binary blob" {
 ///|
 test "bind_params: escapes values and respects quoted placeholders" {
   let q = @moonmysql.bind_params("INSERT INTO t VALUES(?, ?, ?)", [
-    @moondb.Int(1),
-    @moondb.Text("a'b"),
-    @moondb.Null,
+    @moondb.Value::Int(1),
+    @moondb.Value::Text("a'b"),
+    @moondb.Value::Null,
   ])
   assert_eq(
     @moonmysql.bytes_to_string(q),
     "INSERT INTO t VALUES(1, 'a\\'b', NULL)",
   )
   // A '?' inside a string literal is not a placeholder.
-  let q2 = @moonmysql.bind_params("SELECT '?' AS q, ? AS v", [@moondb.Int(7)])
+  let q2 = @moonmysql.bind_params("SELECT '?' AS q, ? AS v", [
+    @moondb.Value::Int(7),
+  ])
   assert_eq(@moonmysql.bytes_to_string(q2), "SELECT '?' AS q, 7 AS v")
   // Count mismatch is rejected.
   let got = try {

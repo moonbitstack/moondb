@@ -64,7 +64,7 @@ fn bind(
     }
     if c == '?' {
       if slot >= values.length() {
-        raise @moondb.TypeError(
+        raise @moondb.DbError::TypeError(
           "statement has " +
           (slot + 1).to_string() +
           " placeholders but " +
@@ -86,7 +86,7 @@ fn bind(
   }
   put(out, sql[start:])
   if slot != values.length() {
-    raise @moondb.TypeError(
+    raise @moondb.DbError::TypeError(
       "statement has " +
       slot.to_string() +
       " placeholders but " +
@@ -95,7 +95,7 @@ fn bind(
     )
   }
   let text = @utf8.decode(out.to_bytes()) catch {
-    _ => raise @moondb.QueryError("statement is not valid UTF-8")
+    _ => raise @moondb.DbError::QueryError("statement is not valid UTF-8")
   }
   { sql: text, params, }
 }
@@ -115,6 +115,7 @@ fn encode(
     Bool(b) => ("Bool", if b { b"1" } else { b"0" })
     Int(i) => ("Int32", @utf8.encode(i.to_string()))
     Int64(i) => ("Int64", @utf8.encode(i.to_string()))
+    Float(f) => ("Float32", @utf8.encode(f.to_string()))
     Double(d) => ("Float64", @utf8.encode(d.to_string()))
     Text(s) => as_text(s)
     Time(s) => as_text(s)
@@ -126,13 +127,29 @@ fn encode(
     // A `String` column is a byte string on this server, and a URL parameter is
     // percent-encoded bytes, so binary values travel exactly as they are.
     Blob(bytes) => ("String", bytes)
+    Vector(xs) => ("Array(Float32)", @utf8.encode(vector_text(xs)))
     Array(_) =>
-      raise @moondb.TypeError(
+      raise @moondb.DbError::TypeError(
         "parameter " +
         (slot + 1).to_string() +
         " is an array: ClickHouse's HTTP parameters are scalars, so expand it into placeholders",
       )
   }
+}
+
+///|
+/// Format a `Float32` embedding vector as ClickHouse's `Array(Float32)` literal.
+fn vector_text(xs : FixedArray[Float]) -> String {
+  let sb = StringBuilder()
+  sb.write_char('[')
+  for i in 0..<xs.length() {
+    if i > 0 {
+      sb.write_char(',')
+    }
+    sb.write_string(xs[i].to_string())
+  }
+  sb.write_char(']')
+  sb.to_string()
 }
 
 ///|

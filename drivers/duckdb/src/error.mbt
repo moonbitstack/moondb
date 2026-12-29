@@ -27,7 +27,7 @@ fn error_of(message : String) -> @moondb.DbError {
   } else {
     @moondb.ErrorKind::Database
   }
-  @moondb.Server({
+  @moondb.DbError::Server({
     kind,
     sqlstate: None,
     code: None,

@@ -11,7 +11,7 @@ struct BrokenConn {}
 ///|
 impl @moondb.AsyncDriver for BrokenConn with fn execute(_self, sql, params) -> @moondb.ExecResult raise @moondb.DbError {
   let _ = (sql, params)
-  raise @moondb.QueryError("this backend does not execute")
+  raise @moondb.DbError::QueryError("this backend does not execute")
 }
 
 ///|
@@ -19,22 +19,22 @@ impl @moondb.AsyncDriver for BrokenConn with fn query(_self, sql, params) -> Arr
   @moondb.Row,
 ] raise @moondb.DbError {
   let _ = (sql, params)
-  raise @moondb.QueryError("this backend does not query")
+  raise @moondb.DbError::QueryError("this backend does not query")
 }
 
 ///|
 impl @moondb.AsyncDriver for BrokenConn with fn begin(_self) -> Unit raise @moondb.DbError {
-  raise @moondb.QueryError("this backend has no transactions")
+  raise @moondb.DbError::QueryError("this backend has no transactions")
 }
 
 ///|
 impl @moondb.AsyncDriver for BrokenConn with fn commit(_self) -> Unit raise @moondb.DbError {
-  raise @moondb.QueryError("this backend has no transactions")
+  raise @moondb.DbError::QueryError("this backend has no transactions")
 }
 
 ///|
 impl @moondb.AsyncDriver for BrokenConn with fn rollback(_self) -> Unit raise @moondb.DbError {
-  raise @moondb.QueryError("this backend has no transactions")
+  raise @moondb.DbError::QueryError("this backend has no transactions")
 }
 
 ///|
@@ -91,7 +91,7 @@ struct BrokenSync {}
 ///|
 impl @moondb.Driver for BrokenSync with fn execute(_self, sql, params) -> @moondb.ExecResult raise @moondb.DbError {
   let _ = (sql, params)
-  raise @moondb.QueryError("this backend does not execute")
+  raise @moondb.DbError::QueryError("this backend does not execute")
 }
 
 ///|
@@ -99,22 +99,22 @@ impl @moondb.Driver for BrokenSync with fn query(_self, sql, params) -> Array[
   @moondb.Row,
 ] raise @moondb.DbError {
   let _ = (sql, params)
-  raise @moondb.QueryError("this backend does not query")
+  raise @moondb.DbError::QueryError("this backend does not query")
 }
 
 ///|
 impl @moondb.Driver for BrokenSync with fn begin(_self) -> Unit raise @moondb.DbError {
-  raise @moondb.QueryError("this backend has no transactions")
+  raise @moondb.DbError::QueryError("this backend has no transactions")
 }
 
 ///|
 impl @moondb.Driver for BrokenSync with fn commit(_self) -> Unit raise @moondb.DbError {
-  raise @moondb.QueryError("this backend has no transactions")
+  raise @moondb.DbError::QueryError("this backend has no transactions")
 }
 
 ///|
 impl @moondb.Driver for BrokenSync with fn rollback(_self) -> Unit raise @moondb.DbError {
-  raise @moondb.QueryError("this backend has no transactions")
+  raise @moondb.DbError::QueryError("this backend has no transactions")
 }
 
 ///|

@@ -11,8 +11,8 @@ async test "integration: statement cache, cursors, COPY, LISTEN/NOTIFY, paramete
   // ParameterStatus is captured while the startup phase drains.
   assert_eq(conn.parameter("server_version") is Some(_), true)
   // The same SQL twice reuses the cached named statement.
-  let a = conn.query("SELECT ?::int", [@moondb.Int(11)])
-  let b = conn.query("SELECT ?::int", [@moondb.Int(22)])
+  let a = conn.query("SELECT ?::int", [@moondb.Value::Int(11)])
+  let b = conn.query("SELECT ?::int", [@moondb.Value::Int(22)])
   assert_eq(a[0].int(0), 11)
   assert_eq(b[0].int(0), 22)
   // Server-side cursor inside a transaction.

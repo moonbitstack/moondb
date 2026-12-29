@@ -30,11 +30,11 @@ test "a failing body rolls the whole transaction back" {
   let message = try {
     tx.run(fn(tx) raise @moondb.DbError {
       insert_row(tx.driver(), 1)
-      raise @moondb.QueryError("boom")
+      raise @moondb.DbError::QueryError("boom")
     })
     ""
   } catch {
-    @moondb.QueryError(m) => m
+    @moondb.DbError::QueryError(m) => m
     _ => "other error"
   }
   assert_eq(message, "boom")
@@ -51,9 +51,9 @@ test "a nested failure undoes only the level that failed" {
     insert_row(tx.driver(), 1)
     tx.run(fn(tx) raise @moondb.DbError {
       insert_row(tx.driver(), 2)
-      raise @moondb.QueryError("inner")
+      raise @moondb.DbError::QueryError("inner")
     }) catch {
-      @moondb.QueryError(_) => inner_failed = true
+      @moondb.DbError::QueryError(_) => inner_failed = true
       _ => ()
     }
     insert_row(tx.driver(), 3)
@@ -78,9 +78,9 @@ test "three nesting levels unwind in order" {
       tx.run(fn(tx) raise @moondb.DbError {
         depths.push(tx.depth())
         insert_row(tx.driver(), 3)
-        raise @moondb.QueryError("deep")
+        raise @moondb.DbError::QueryError("deep")
       }) catch {
-        @moondb.QueryError(_) => ()
+        @moondb.DbError::QueryError(_) => ()
         _ => ()
       }
       insert_row(tx.driver(), 4)
@@ -95,7 +95,9 @@ test "three nesting levels unwind in order" {
 test "the depth unwinds after a failed run" {
   let db = @moondb.MockDriver::new()
   let tx = @moondb.Txn::new(db)
-  tx.run(fn(_tx) raise @moondb.DbError { raise @moondb.QueryError("boom") }) catch {
+  tx.run(fn(_tx) raise @moondb.DbError {
+    raise @moondb.DbError::QueryError("boom")
+  }) catch {
     _ => ()
   }
   assert_eq(tx.depth(), 0)
@@ -125,7 +127,7 @@ test "a closed statement refuses to run" {
     stmt.execute() |> ignore
     ""
   } catch {
-    @moondb.Closed => "closed"
+    @moondb.DbError::Closed => "closed"
     _ => "wrong error"
   }
   assert_eq(err, "closed")

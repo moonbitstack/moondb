@@ -177,8 +177,8 @@ test "db error: Show renders every case identically to to_string" {
     QueryError("bad sql"),
     TypeError("not Int"),
     Closed,
-    @moondb.Server(@moondb.ServerDetail::{
-      kind: @moondb.Programming,
+    @moondb.DbError::Server(@moondb.ServerDetail::{
+      kind: @moondb.ErrorKind::Programming,
       sqlstate: Some("42P01"),
       code: None,
       message: "relation \"hero\" does not exist",

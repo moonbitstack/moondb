@@ -59,7 +59,7 @@ pub impl @moondb.Driver for ProbeDriver with fn execute(self, sql, params) -> @m
   self.probe.executes += 1
   self.rows.push({
     columns: ["executed", "bound"],
-    values: [@moondb.Text(sql), @moondb.Int(params.length())],
+    values: [@moondb.Value::Text(sql), @moondb.Value::Int(params.length())],
   })
   { rows_affected: 1, last_insert_id: 7, }
 }
@@ -72,7 +72,7 @@ pub impl @moondb.Driver for ProbeDriver with fn query(self, sql, params) -> Arra
   [
     {
       columns: ["sql", "bound"],
-      values: [@moondb.Text(sql), @moondb.Int(params.length())],
+      values: [@moondb.Value::Text(sql), @moondb.Value::Int(params.length())],
     },
   ]
 }
@@ -84,8 +84,8 @@ pub impl @moondb.Driver for ProbeDriver with fn query_stream(self, sql, params) 
   let _ = params
   self.probe.streams += 1
   ProbeCursor::new(self.probe, [
-    { columns: ["sql"], values: [@moondb.Text(sql)], },
-    { columns: ["sql"], values: [@moondb.Text(sql)], },
+    { columns: ["sql"], values: [@moondb.Value::Text(sql)], },
+    { columns: ["sql"], values: [@moondb.Value::Text(sql)], },
   ])
 }
 
@@ -165,7 +165,7 @@ pub impl @moondb.Stmt for ProbeStmt with fn bind(self, params) -> Unit raise @mo
 ///|
 pub impl @moondb.Stmt for ProbeStmt with fn execute(self) -> @moondb.ExecResult raise @moondb.DbError {
   if self.closed {
-    raise @moondb.Closed
+    raise @moondb.DbError::Closed
   }
   { rows_affected: self.params.length().to_int64(), last_insert_id: 1, }
 }
@@ -173,7 +173,7 @@ pub impl @moondb.Stmt for ProbeStmt with fn execute(self) -> @moondb.ExecResult 
 ///|
 pub impl @moondb.Stmt for ProbeStmt with fn query(self) -> Array[@moondb.Row] raise @moondb.DbError {
   if self.closed {
-    raise @moondb.Closed
+    raise @moondb.DbError::Closed
   }
   [{ columns: [self.text], values: self.params, }]
 }

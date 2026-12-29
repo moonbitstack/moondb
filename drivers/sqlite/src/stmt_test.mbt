@@ -16,9 +16,9 @@ fn open_stmt_db() -> @moonsqlite.SqliteDriver raise @moondb.DbError {
 test "sqlite: one prepared INSERT runs twice with different values" {
   let db = open_stmt_db()
   let stmt = db.prepare("INSERT INTO hero (id, name) VALUES (?, ?)")
-  stmt.bind([@moondb.Int(1), @moondb.Text("Nova")])
+  stmt.bind([@moondb.Value::Int(1), @moondb.Value::Text("Nova")])
   assert_eq(stmt.execute().rows_affected, 1L)
-  stmt.bind([@moondb.Int(2), @moondb.Text("Iris")])
+  stmt.bind([@moondb.Value::Int(2), @moondb.Value::Text("Iris")])
   assert_eq(stmt.execute().rows_affected, 1L)
   assert_eq(db.query("SELECT name FROM hero ORDER BY id", []).length(), 2)
   assert_eq(
@@ -33,14 +33,14 @@ test "sqlite: a prepared SELECT returns every row, twice" {
   let db = open_stmt_db()
   db.exec_script("INSERT INTO hero VALUES (1, 'a'), (2, 'b')")
   let stmt = db.prepare("SELECT id, name FROM hero WHERE id >= ? ORDER BY id")
-  stmt.bind([@moondb.Int(1)])
+  stmt.bind([@moondb.Value::Int(1)])
   let first = stmt.query()
   assert_eq(first.length(), 2)
   assert_eq(first[0].text_by("name"), "a")
   // The handle resets itself, so a second run answers the same query again.
   let second = stmt.query()
   assert_eq(second.length(), 2)
-  stmt.bind([@moondb.Int(2)])
+  stmt.bind([@moondb.Value::Int(2)])
   let third = stmt.query()
   assert_eq(third.length(), 1)
   assert_eq(third[0].int(0), 2)
@@ -54,7 +54,7 @@ test "sqlite: named parameters survive prepare and bind by name" {
   assert_eq(stmt.params(), ["id"])
   assert_eq(stmt.sql(), "SELECT id FROM hero WHERE id = :id")
   let args : Map[String, @moondb.Value] = Map([])
-  args.set("id", @moondb.Int(2))
+  args.set("id", @moondb.Value::Int(2))
   stmt.bind_named(args)
   assert_eq(stmt.query()[0].int(0), 2)
 }
@@ -84,7 +84,7 @@ test "sqlite: a closed statement raises Closed and never touches the handle" {
     stmt.query() |> ignore
     ""
   } catch {
-    @moondb.Closed => "closed"
+    @moondb.DbError::Closed => "closed"
     _ => "wrong error"
   }
   assert_eq(err, "closed")

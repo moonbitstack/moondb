@@ -88,7 +88,8 @@ test "Row::read names the column it refused" {
   } catch {
     e => e.to_string()
   }
-  assert_eq(refused, "TypeError: column 2 is Text, not Int")
+  assert_true(refused.has_prefix("TypeError: column 2 is Text, not Int"))
+  assert_true(refused.contains("convert_test.mbt"))
 }
 
 ///|
@@ -101,34 +102,42 @@ test "the typed accessors keep their messages" {
       _ => ""
     }
   }
-  assert_eq(
-    msg(() => ignore(row.int(0))),
-    "TypeError: column 0 is Text, not Int",
+  assert_true(
+    msg(() => ignore(row.int(0))).has_prefix(
+      "TypeError: column 0 is Text, not Int",
+    ),
   )
-  assert_eq(
-    msg(() => ignore(row.int64(0))),
-    "TypeError: column 0 is Text, not Int64",
+  assert_true(msg(() => ignore(row.int(0))).contains("convert_test.mbt"))
+  assert_true(
+    msg(() => ignore(row.int64(0))).has_prefix(
+      "TypeError: column 0 is Text, not Int64",
+    ),
   )
-  assert_eq(
-    msg(() => ignore(row.double(0))),
-    "TypeError: column 0 is Text, not Double",
+  assert_true(
+    msg(() => ignore(row.double(0))).has_prefix(
+      "TypeError: column 0 is Text, not Double",
+    ),
   )
-  assert_eq(
-    msg(() => ignore(row.bool(0))),
-    "TypeError: column 0 is Text, not Bool",
+  assert_true(
+    msg(() => ignore(row.bool(0))).has_prefix(
+      "TypeError: column 0 is Text, not Bool",
+    ),
   )
-  assert_eq(
-    msg(() => ignore(row.blob(0))),
-    "TypeError: column 0 is Text, not Blob",
+  assert_true(
+    msg(() => ignore(row.blob(0))).has_prefix(
+      "TypeError: column 0 is Text, not Blob",
+    ),
   )
   let row : @moondb.Row = { columns: ["a"], values: [Int(1)], }
-  assert_eq(
-    msg(() => ignore(row.text(0))),
-    "TypeError: column 0 is Int, not Text",
+  assert_true(
+    msg(() => ignore(row.text(0))).has_prefix(
+      "TypeError: column 0 is Int, not Text",
+    ),
   )
-  assert_eq(
-    msg(() => ignore(row.int(4))),
-    "QueryError: column index 4 out of range (row has 1 columns)",
+  assert_true(
+    msg(() => ignore(row.int(4))).has_prefix(
+      "QueryError: column index 4 out of range (row has 1 columns)",
+    ),
   )
 }
 
@@ -169,7 +178,10 @@ test "a type of the program's own plugs in through the two traits" {
   } catch {
     e => e.to_string()
   }
-  assert_eq(refused, "TypeError: column 1 is text without an @, not Email")
+  assert_true(
+    refused.has_prefix("TypeError: column 1 is text without an @, not Email"),
+  )
+  assert_true(refused.contains("convert_test.mbt"))
 }
 
 ///|

@@ -13,22 +13,43 @@
 pub struct SqliteDriver {
   handle : Int64
   mut closed : Bool
+  stmt_cache : @moondb.StmtCache[SqliteStmt]
+  mut read_only_tx : Bool
+  mut next_sp : Int32
 }
 
 ///|
 /// Open (or create) the database at `path`. Use `":memory:"` for a private in-memory
-/// database. Raises `@moondb.ConnectError` if the file cannot be opened.
-pub fn SqliteDriver::open(path : String) -> SqliteDriver raise @moondb.DbError {
+/// database. Raises `@moondb.DbError::ConnectError` if the file cannot be opened.
+pub fn SqliteDriver::open(
+  path : String,
+  config? : SqliteConfig,
+) -> SqliteDriver raise @moondb.DbError {
   let h = ffi_open(@utf8.encode(path))
   if h == 0L {
-    raise @moondb.ConnectError("cannot open database: " + path)
+    raise @moondb.DbError::ConnectError("cannot open database: " + path)
   }
-  { handle: h, closed: false, }
+  let cap = match config {
+    Some(c) => c.stmt_cache_capacity
+    None => 64
+  }
+  let drv : SqliteDriver = {
+    handle: h,
+    closed: false,
+    stmt_cache: @moondb.StmtCache::new(capacity=cap),
+    read_only_tx: false,
+    next_sp: 0,
+  }
+  match config {
+    Some(c) => drv.apply_config(c)
+    None => ()
+  }
+  drv
 }
 
 ///|
 /// Whether `close` has been called. Once closed, every statement raises
-/// `@moondb.Closed` rather than touching the freed `sqlite3*`.
+/// `@moondb.DbError::Closed` rather than touching the freed `sqlite3*`.
 pub fn SqliteDriver::is_closed(self : SqliteDriver) -> Bool {
   self.closed
 }
@@ -38,14 +59,14 @@ pub fn SqliteDriver::is_closed(self : SqliteDriver) -> Bool {
 /// use-after-close a clean `DbError` instead of a dangling-pointer call into C.
 fn SqliteDriver::ensure_open(self : SqliteDriver) -> Unit raise @moondb.DbError {
   if self.closed {
-    raise @moondb.Closed
+    raise @moondb.DbError::Closed
   }
 }
 
 ///|
 /// Run a semicolon-separated script (e.g. a schema DDL block) in one call. Unlike
 /// `execute`, this uses SQLite's multi-statement `exec` path and binds no parameters.
-/// Raises a `@moondb.Server` error carrying SQLite's message and its result code on
+/// Raises a `@moondb.DbError::Server` error carrying SQLite's message and its result code on
 /// failure; `DbError::kind` gives the class.
 pub fn SqliteDriver::exec_script(
   self : SqliteDriver,
@@ -168,13 +189,40 @@ pub impl @moondb.Driver for SqliteDriver with fn begin(self) {
 }
 
 ///|
+pub impl @moondb.Driver for SqliteDriver with fn begin_with(self, opts) {
+  self.ensure_open()
+  match opts.isolation {
+    Some(@moondb.IsolationLevel::ReadUncommitted) =>
+      self.run_txn("PRAGMA read_uncommitted = ON")
+    Some(_) => self.run_txn("PRAGMA read_uncommitted = OFF")
+    None => ()
+  }
+  match opts.access {
+    @moondb.AccessMode::ReadOnly => {
+      self.run_txn("PRAGMA query_only = ON")
+      self.read_only_tx = true
+    }
+    @moondb.AccessMode::ReadWrite => self.read_only_tx = false
+  }
+  self.run_txn("BEGIN")
+}
+
+///|
 pub impl @moondb.Driver for SqliteDriver with fn commit(self) {
   self.run_txn("COMMIT")
+  if self.read_only_tx {
+    self.read_only_tx = false
+    self.run_txn("PRAGMA query_only = OFF")
+  }
 }
 
 ///|
 pub impl @moondb.Driver for SqliteDriver with fn rollback(self) {
   self.run_txn("ROLLBACK")
+  if self.read_only_tx {
+    self.read_only_tx = false
+    self.run_txn("PRAGMA query_only = OFF")
+  }
 }
 
 ///|
@@ -193,9 +241,10 @@ fn SqliteDriver::run_txn(
 
 ///|
 pub impl @moondb.Driver for SqliteDriver with fn close(self) {
-  // Best-effort and idempotent (Go's io.Closer discipline): free the sqlite3*
-  // exactly once, then mark closed so later statements raise Closed.
+  // Best-effort and idempotent (Go's io.Closer discipline): finalise cached
+  // statements and free the sqlite3* exactly once, then mark closed.
   if !self.closed {
+    self.clear_stmt_cache()
     ffi_close(self.handle) |> ignore
     self.closed = true
   }
@@ -209,6 +258,11 @@ pub impl @moondb.Driver for SqliteDriver with fn dialect(_self) {
 }
 
 ///|
+pub impl @moondb.Driver for SqliteDriver with fn spec(_self) {
+  @moondb.sqlite_spec
+}
+
+///|
 /// Compile the statement once and hand back a reusable handle.
 pub impl @moondb.Driver for SqliteDriver with fn prepare(self, sql) {
   self.prepare_stmt(sql)
@@ -218,6 +272,7 @@ pub impl @moondb.Driver for SqliteDriver with fn prepare(self, sql) {
 pub extend SqliteDriver with @moondb.Driver::{
   execute,
   begin,
+  begin_with,
   ping,
   close,
   query_stream,
@@ -225,6 +280,7 @@ pub extend SqliteDriver with @moondb.Driver::{
   query,
   rollback,
   dialect,
+  spec,
   prepare,
   capabilities,
 }

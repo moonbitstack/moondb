@@ -209,9 +209,9 @@ test "TDS 8.0 announces itself in the login and asks for no further encryption" 
 ///|
 test "sp_prepare is an RPC by id whose handle is an OUTPUT parameter" {
   let call : Array[RpcParam] = [
-    { name: "@handle", value: @moondb.Int(0), by_ref: true, },
-    { name: "@params", value: @moondb.Text("@p1 int"), by_ref: false, },
-    { name: "@stmt", value: @moondb.Text("SELECT @p1"), by_ref: false, },
+    { name: "@handle", value: @moondb.Value::Int(0), by_ref: true, },
+    { name: "@params", value: @moondb.Value::Text("@p1 int"), by_ref: false, },
+    { name: "@stmt", value: @moondb.Value::Text("SELECT @p1"), by_ref: false, },
   ]
   let message = payload_of(build_rpc_message(11, call, eight_zeroes()))
   // ALL_HEADERS is 22 bytes; the procedure follows: 0xFFFF then the id.
@@ -271,7 +271,7 @@ test "a bulk stream declares its columns and writes a PLP cell as one unknown-le
     { name: "label", ty: 0xE7, },
   ]
   let rows : Array[Array[@moondb.Value]] = [
-    [@moondb.Int64(7L), @moondb.Text("ab")],
+    [@moondb.Value::Int64(7L), @moondb.Value::Text("ab")],
   ]
   let load = build_bulk_load(columns, rows)
   // COLMETADATA, two columns.
@@ -289,4 +289,108 @@ test "a bulk stream declares its columns and writes a PLP cell as one unknown-le
   assert_eq(load[cell_at].to_int(), 0xFE)
   assert_eq(load[cell_at + 1].to_int(), 0xFF)
   assert_eq(load[cell_at + 8].to_int(), 4) // one chunk of four bytes
+}
+
+///|
+test "sqlserver isolation, savepoint, and dialect spec helpers" {
+  assert_eq(
+    isolation_sql(@moondb.IsolationLevel::Snapshot),
+    "SET TRANSACTION ISOLATION LEVEL SNAPSHOT",
+  )
+  assert_eq(
+    isolation_sql(@moondb.IsolationLevel::Serializable),
+    "SET TRANSACTION ISOLATION LEVEL SERIALIZABLE",
+  )
+  assert_eq(savepoint_sql("sp1"), "SAVE TRANSACTION [sp1]")
+  assert_eq(rollback_savepoint_sql("sp1"), "ROLLBACK TRANSACTION [sp1]")
+  assert_eq(savepoint_sql("a]b"), "SAVE TRANSACTION [a]]b]")
+  assert_eq(@moondb.sqlserver_spec.savepoint_begin, "SAVE TRANSACTION ")
+  assert_eq(@moondb.sqlserver_spec.savepoint_release, "")
+  assert_eq(@moondb.sqlserver_spec.savepoint_rollback, "ROLLBACK TRANSACTION ")
+}
+
+///|
+test "Float and Vector values bind in RPC and bulk load" {
+  assert_eq(declaration_of(@moondb.Value::Float(1.5)), "real")
+  assert_eq(
+    declaration_of(@moondb.Value::Vector(FixedArray::from_array([1.0, 2.0]))),
+    "nvarchar(max)",
+  )
+  assert_eq(bulk_type_of(@moondb.Value::Float(1.5)), 0x6D)
+  assert_eq(
+    bulk_type_of(@moondb.Value::Vector(FixedArray::from_array([1.0, 2.0]))),
+    0xE7,
+  )
+  let rpc_f32 = Buffer()
+  put_typed_value(rpc_f32, @moondb.Value::Float(1.5))
+  let fb = rpc_f32.to_bytes()
+  assert_eq(fb[0].to_int(), 0x6D)
+  assert_eq(fb[1].to_int(), 4)
+  assert_eq(fb[2].to_int(), 4)
+  assert_eq(f32_of(fb[3:7].to_owned()), (1.5 : Float))
+
+  let cols : Array[BulkColumn] = [
+    { name: "score", ty: 0x6D, },
+    { name: "emb", ty: 0xE7, },
+  ]
+  let rows : Array[Array[@moondb.Value]] = [
+    [
+      @moondb.Value::Float(2.5),
+      @moondb.Value::Vector(FixedArray::from_array([1.0, 2.0])),
+    ],
+  ]
+  let load = build_bulk_load(cols, rows)
+  assert_eq(load[0].to_int(), 0x81)
+  assert_eq(le16(load, 1), 2)
+}
+
+///|
+test "DATETIMEOFFSET decodes date, time, scale, and signed offset" {
+  // 2026-01-02 (days since 0001-01-01 = 739617 = 0x0B4921)
+  // time scale 0: 03:04:05 = 11045 seconds (0x002B25)
+  // offset: -330 minutes (-05:30)
+  let payload = Buffer()
+  payload.write_byte(b'\x81') // COLMETADATA
+  put_u16(payload, 1)
+  put_u32(payload, 0) // user type
+  put_u16(payload, 0) // flags
+  payload.write_byte(b'\x2b') // DATETIMEOFFSET
+  payload.write_byte(b'\x00') // scale 0
+  payload.write_byte(b'\x02') // name len
+  payload.write_bytesview(@utf16.encode("ts"))
+  payload.write_byte(b'\xd1') // ROW
+  // time (scale 0 => 3 bytes LE)
+  payload.write_byte(b'\x25')
+  payload.write_byte(b'\x2b')
+  payload.write_byte(b'\x00')
+  // date (3 bytes LE): 739617 = 0x0B4921
+  payload.write_byte(b'\x21')
+  payload.write_byte(b'\x49')
+  payload.write_byte(b'\x0b')
+  // offset (-330 in i16le = 0xFEB6)
+  payload.write_byte(b'\xb6')
+  payload.write_byte(b'\xfe')
+  let resp = parse_response(payload.to_bytes())
+  assert_eq(resp.sets.length(), 1)
+  assert_eq(resp.sets[0][0].time(0), "2026-01-02 03:04:05-05:30")
+}
+
+///|
+test "REAL (0x3B) decodes as Value::Float" {
+  let payload = Buffer()
+  payload.write_byte(b'\x81')
+  put_u16(payload, 1)
+  put_u32(payload, 0)
+  put_u16(payload, 0)
+  payload.write_byte(b'\x3b') // REAL
+  payload.write_byte(b'\x01')
+  payload.write_bytesview(@utf16.encode("r"))
+  payload.write_byte(b'\xd1')
+  // 1.5f32 = 0x3FC00000 LE
+  payload.write_byte(b'\x00')
+  payload.write_byte(b'\x00')
+  payload.write_byte(b'\xc0')
+  payload.write_byte(b'\x3f')
+  let resp = parse_response(payload.to_bytes())
+  assert_eq(resp.sets[0][0].float(0), (1.5 : Float))
 }

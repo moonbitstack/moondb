@@ -1,17 +1,7 @@
-// moondb: the standard database-access interface for MoonBit — the contract that
-// sits between DB drivers and query layers (Go's database/sql/driver, Python's
-// DB-API 2.0). Pure and compiles on every backend without dragging any network
-// or async runtime behind it.
-
+// moondb: pure facade package re-exporting spec and exec contracts.
 import {
-  "moonbitlang/core/debug",
-  "moonbitlang/core/bigint",
-  "moonbitstack/mooncsv",
-  "moonbitstack/moondate",
-  "moonbitstack/moonnum",
-  "moonbitstack/moonnum/dec",
-  "moonbitstack/moonuuid",
-  "moonbitstack/moonward",
+  "moonbitstack/moondb/spec",
+  "moonbitstack/moondb/exec",
 }
 
 import {

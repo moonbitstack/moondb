@@ -27,13 +27,13 @@ async test "wasm: CREATE / INSERT / SELECT reaches the engine" {
   )
   |> ignore
   let r1 = db.execute("INSERT INTO users (name, age) VALUES (?, ?)", [
-    @moondb.Text("alice"),
-    @moondb.Int(30),
+    @moondb.Value::Text("alice"),
+    @moondb.Value::Int(30),
   ])
   assert_eq(r1.rows_affected, 1L)
   assert_eq(r1.last_insert_id, 1L)
   let rows = db.query("SELECT name, age FROM users WHERE age > ?", [
-    @moondb.Int(18),
+    @moondb.Value::Int(18),
   ])
   assert_eq(rows.length(), 1)
   assert_eq(rows[0].text(0), "alice")
@@ -57,26 +57,29 @@ async test "wasm: every storage class crosses the boundary" {
   guard open_mem() is Some(db) else { return }
   db.execute("CREATE TABLE v (k TEXT, val)", []) |> ignore
   let put = fn(k : String, x : @moondb.Value) -> Unit raise @moondb.DbError {
-    db.execute("INSERT INTO v (k, val) VALUES (?, ?)", [@moondb.Text(k), x])
+    db.execute("INSERT INTO v (k, val) VALUES (?, ?)", [
+      @moondb.Value::Text(k),
+      x,
+    ])
     |> ignore
   }
   let big = Bytes::make(4096, b'\xA5')
-  put("null", @moondb.Null)
-  put("bool", @moondb.Bool(true))
-  put("int", @moondb.Int(-2147483648))
-  put("i64", @moondb.Int64(9223372036854775807L))
-  put("double", @moondb.Double(1.5))
-  put("text", @moondb.Text("Nova \u{1F600}"))
-  put("empty_text", @moondb.Text(""))
-  put("blob", @moondb.Blob(big))
-  put("empty_blob", @moondb.Blob(b""))
+  put("null", @moondb.Value::Null)
+  put("bool", @moondb.Value::Bool(true))
+  put("int", @moondb.Value::Int(-2147483648))
+  put("i64", @moondb.Value::Int64(9223372036854775807L))
+  put("double", @moondb.Value::Double(1.5))
+  put("text", @moondb.Value::Text("Nova \u{1F600}"))
+  put("empty_text", @moondb.Value::Text(""))
+  put("blob", @moondb.Value::Blob(big))
+  put("empty_blob", @moondb.Value::Blob(b""))
   let rows = db.query("SELECT k, val FROM v ORDER BY rowid ASC", [])
   assert_eq(rows.length(), 9)
   assert_eq(rows[0].values[1] is @moondb.Value::Null, true)
   assert_eq(rows[1].int(1), 1)
   assert_eq(rows[2].int(1), -2147483648)
-  assert_eq(rows[3].values[1], @moondb.Int64(9223372036854775807L))
-  assert_eq(rows[4].values[1], @moondb.Double(1.5))
+  assert_eq(rows[3].values[1], @moondb.Value::Int64(9223372036854775807L))
+  assert_eq(rows[4].values[1], @moondb.Value::Double(1.5))
   assert_eq(rows[5].text(1), "Nova \u{1F600}")
   assert_eq(rows[6].text(1), "")
   assert_eq(rows[7].blob(1).length(), 4096)
@@ -90,9 +93,9 @@ async test "wasm: a prepared handle runs twice with new values" {
   guard open_mem() is Some(db) else { return }
   db.execute("CREATE TABLE t (id INTEGER PRIMARY KEY, n TEXT)", []) |> ignore
   let stmt = db.prepare("INSERT INTO t (id, n) VALUES (?, ?)")
-  stmt.bind([@moondb.Int(1), @moondb.Text("one")])
+  stmt.bind([@moondb.Value::Int(1), @moondb.Value::Text("one")])
   stmt.execute() |> ignore
-  stmt.bind([@moondb.Int(2), @moondb.Text("two")])
+  stmt.bind([@moondb.Value::Int(2), @moondb.Value::Text("two")])
   stmt.execute() |> ignore
   assert_eq(stmt.sql(), "INSERT INTO t (id, n) VALUES (?, ?)")
   stmt.close()
@@ -109,10 +112,13 @@ async test "wasm: a named parameter is rewritten and bound by name" {
   db.execute("CREATE TABLE t (id INTEGER PRIMARY KEY, n TEXT)", []) |> ignore
   let stmt = db.prepare("INSERT INTO t (id, n) VALUES (:id, :name)")
   assert_eq(stmt.params(), ["id", "name"])
-  stmt.bind_named({ "id": @moondb.Int(7), "name": @moondb.Text("seven") })
+  stmt.bind_named({
+    "id": @moondb.Value::Int(7),
+    "name": @moondb.Value::Text("seven"),
+  })
   stmt.execute() |> ignore
   stmt.close()
-  let rows = db.query("SELECT n FROM t WHERE id = ?", [@moondb.Int(7)])
+  let rows = db.query("SELECT n FROM t WHERE id = ?", [@moondb.Value::Int(7)])
   assert_eq(rows[0].text(0), "seven")
   db.close()
 }
@@ -217,7 +223,10 @@ async test "wasm: a surplus value is refused rather than dropped" {
   guard open_mem() is Some(db) else { return }
   db.execute("CREATE TABLE t (id INTEGER PRIMARY KEY)", []) |> ignore
   let failure = try {
-    db.execute("INSERT INTO t (id) VALUES (?)", [@moondb.Int(1), @moondb.Int(2)])
+    db.execute("INSERT INTO t (id) VALUES (?)", [
+      @moondb.Value::Int(1),
+      @moondb.Value::Int(2),
+    ])
     |> ignore
     None
   } catch {

@@ -2,19 +2,51 @@
 package "moonbitstack/moontidb"
 
 import {
-  "moonbitstack/moondb",
+  "moonbitstack/moondb/spec",
   "moonbitstack/moonmysql/client",
   "moonbitstack/moontls/tls",
 }
 
 // Values
-pub fn capabilities_for(Server) -> @moondb.Capabilities
+pub fn as_of_select_sql(String, String, columns? : Array[String], where_clause? : String) -> String raise @spec.DbError
+
+pub fn as_of_snapshot_sql(String) -> String raise @spec.DbError
+
+pub fn build_batch_insert_sql(String, Array[String], Int32) -> String raise @spec.DbError
+
+pub fn capabilities_for(Server) -> @spec.Capabilities
+
+pub fn clear_snapshot_sql() -> String
 
 pub async fn connect(String, Int32, String, String, String, tls? : @tls.Client) -> @client.MysqlConn
 
-pub async fn server_of(@client.MysqlConn) -> Server raise @moondb.DbError
+pub fn cosine_distance(FixedArray[Float], FixedArray[Float]) -> Double raise @spec.DbError
 
-pub async fn version(@client.MysqlConn) -> String raise @moondb.DbError
+pub fn decode_vector(String) -> FixedArray[Float] raise @spec.DbError
+
+pub fn decode_vector_value(@spec.Value) -> FixedArray[Float] raise @spec.DbError
+
+pub fn encode_vector(FixedArray[Float]) -> String
+
+pub fn normalize_param(@spec.Value) -> @spec.Value
+
+pub async fn server_of(@client.MysqlConn) -> Server raise @spec.DbError
+
+pub let tidb_spec : @spec.DialectSpec
+
+pub fn tidb_tx_statements(@spec.TxOptions, mode? : TxnMode) -> Array[String]
+
+pub fn validate_as_of_timestamp(String) -> String raise @spec.DbError
+
+pub fn vector_column_type(Int32) -> String raise @spec.DbError
+
+pub fn vector_distance_sql(VectorMetric, String, FixedArray[Float]) -> String
+
+pub fn vector_param(FixedArray[Float]) -> @spec.Value
+
+pub fn vector_search_sql(String, String, FixedArray[Float], metric? : VectorMetric, limit? : Int32, select_columns? : Array[String]) -> String raise @spec.DbError
+
+pub async fn version(@client.MysqlConn) -> String raise @spec.DbError
 
 // Errors
 
@@ -29,6 +61,72 @@ pub fn Server::equal(Self, Self) -> Bool
 pub fn Server::from_version(String) -> Self
 pub fn Server::name(Self) -> String
 pub fn Server::not_equal(Self, Self) -> Bool
+
+pub struct TidbBulkIngest {
+  conn : TidbConn
+  table : String
+  columns : Array[String]
+  batch_size : Int32
+  staged : Array[Array[@spec.Value]]
+  mut total_rows : Int64
+  mut closed : Bool
+}
+pub async fn TidbBulkIngest::abort(Self) -> Unit
+pub async fn TidbBulkIngest::finish(Self) -> @spec.ExecResult raise @spec.DbError
+pub fn TidbBulkIngest::new(TidbConn, String, Array[String], batch_size? : Int32) -> Self raise @spec.DbError
+pub async fn TidbBulkIngest::write_row(Self, Array[@spec.Value]) -> Unit raise @spec.DbError
+pub impl @spec.AsyncBulkIngest for TidbBulkIngest
+
+pub struct TidbConn {
+  inner : @client.MysqlConn
+  server : Server
+  mut tx_mode : TxnMode
+}
+pub async fn TidbConn::as_of_query(Self, String, String, Array[@spec.Value]) -> Array[@spec.Row] raise @spec.DbError
+pub async fn TidbConn::begin(Self) -> Unit raise @spec.DbError
+pub async fn TidbConn::begin_with(Self, @spec.TxOptions) -> Unit raise @spec.DbError
+pub fn TidbConn::bulk_ingest(Self, String, Array[String], batch_size? : Int32) -> TidbBulkIngest raise @spec.DbError
+pub fn TidbConn::capabilities(Self) -> @spec.Capabilities
+pub fn TidbConn::close(Self) -> Unit
+pub async fn TidbConn::commit(Self) -> Unit raise @spec.DbError
+pub async fn TidbConn::connect(String, Int32, String, String, String, tls? : @tls.Client, tx_mode? : TxnMode) -> Self raise @spec.DbError
+pub fn TidbConn::dialect(Self) -> @spec.Dialect
+pub async fn TidbConn::execute(Self, String, Array[@spec.Value]) -> @spec.ExecResult raise @spec.DbError
+pub async fn TidbConn::ping(Self) -> Bool
+pub async fn TidbConn::prepare(Self, String) -> &@spec.AsyncStmt raise @spec.DbError
+pub async fn TidbConn::query(Self, String, Array[@spec.Value]) -> Array[@spec.Row] raise @spec.DbError
+pub async fn TidbConn::query_stream(Self, String, Array[@spec.Value]) -> &@spec.AsyncCursor raise @spec.DbError
+pub fn TidbConn::raw(Self) -> @client.MysqlConn
+pub async fn TidbConn::rollback(Self) -> Unit raise @spec.DbError
+pub fn TidbConn::server(Self) -> Server
+pub async fn TidbConn::set_txn_mode(Self, TxnMode) -> Unit raise @spec.DbError
+pub fn TidbConn::spec(Self) -> @spec.DialectSpec
+pub fn TidbConn::txn_mode(Self) -> TxnMode
+pub fn TidbConn::wrap(@client.MysqlConn, server? : Server, tx_mode? : TxnMode) -> Self
+pub impl @spec.AsyncDriver for TidbConn
+
+#derive(Eq)
+pub(all) enum TxnMode {
+  Pessimistic
+  Optimistic
+}
+pub fn TxnMode::begin_sql(Self) -> String
+pub fn TxnMode::equal(Self, Self) -> Bool
+pub fn TxnMode::not_equal(Self, Self) -> Bool
+pub fn TxnMode::parse(String) -> Self?
+pub fn TxnMode::set_sql(Self) -> String
+pub fn TxnMode::sql_name(Self) -> String
+
+#derive(Eq)
+pub(all) enum VectorMetric {
+  Cosine
+  L2
+  L1
+  InnerProduct
+}
+pub fn VectorMetric::equal(Self, Self) -> Bool
+pub fn VectorMetric::not_equal(Self, Self) -> Bool
+pub fn VectorMetric::sql_fn(Self) -> String
 
 // Type aliases
 

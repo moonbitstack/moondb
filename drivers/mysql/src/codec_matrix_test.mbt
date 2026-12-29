@@ -17,41 +17,49 @@ fn q(
 
 ///|
 test "bind_params renders every Value variant as a MySQL literal" {
-  assert_eq(q("v ?", [@moondb.Null]), "v NULL")
-  assert_eq(q("v ?", [@moondb.Bool(true)]), "v 1")
-  assert_eq(q("v ?", [@moondb.Bool(false)]), "v 0")
-  assert_eq(q("v ?", [@moondb.Int(-2147483648)]), "v -2147483648")
+  assert_eq(q("v ?", [@moondb.Value::Null]), "v NULL")
+  assert_eq(q("v ?", [@moondb.Value::Bool(true)]), "v 1")
+  assert_eq(q("v ?", [@moondb.Value::Bool(false)]), "v 0")
+  assert_eq(q("v ?", [@moondb.Value::Int(-2147483648)]), "v -2147483648")
   assert_eq(
-    q("v ?", [@moondb.Int64(9223372036854775807L)]),
+    q("v ?", [@moondb.Value::Int64(9223372036854775807L)]),
     "v 9223372036854775807",
   )
-  assert_eq(q("v ?", [@moondb.Double(-2.5)]), "v -2.5")
-  assert_eq(q("v ?", [@moondb.Text("plain")]), "v 'plain'")
+  assert_eq(q("v ?", [@moondb.Value::Float(1.5)]), "v 1.5")
+  assert_eq(q("v ?", [@moondb.Value::Double(-2.5)]), "v -2.5")
+  assert_eq(q("v ?", [@moondb.Value::Text("plain")]), "v 'plain'")
   // Blob renders as the x'..' hex literal, lowercase, two digits per byte.
-  assert_eq(q("v ?", [@moondb.Blob(b"\x00\x1f\xa5\xff")]), "v x'001fa5ff'")
-  assert_eq(q("v ?", [@moondb.Blob(b"")]), "v x''")
+  assert_eq(
+    q("v ?", [@moondb.Value::Blob(b"\x00\x1f\xa5\xff")]),
+    "v x'001fa5ff'",
+  )
+  assert_eq(q("v ?", [@moondb.Value::Blob(b"")]), "v x''")
 }
 
 ///|
 test "bind_params renders temporal, numeric, uuid, json and array values" {
   assert_eq(
-    q("v ?", [@moondb.Time("2026-11-03T19:40:35")]),
+    q("v ?", [@moondb.Value::Time("2026-11-03T19:40:35")]),
     "v '2026-11-03T19:40:35'",
   )
-  assert_eq(q("v ?", [@moondb.Numeric("1.50")]), "v 1.50")
+  assert_eq(q("v ?", [@moondb.Value::Numeric("1.50")]), "v 1.50")
   assert_eq(
     q("v ?", [
-      @moondb.Uuid(
+      @moondb.Value::Uuid(
         b"\x00\x11\x22\x33\x44\x55\x66\x77\x88\x99\xaa\xbb\xcc\xdd\xee\xff",
       ),
     ]),
     "v x'00112233445566778899aabbccddeeff'",
   )
-  assert_eq(q("v ?", [@moondb.Json("{\"k\":1}")]), "v '{\\\"k\\\":1}'")
+  assert_eq(q("v ?", [@moondb.Value::Json("{\"k\":1}")]), "v '{\\\"k\\\":1}'")
   assert_eq(
-    q("v ?", [@moondb.Array([@moondb.Int(1), @moondb.Text("x")])]),
+    q("v ?", [
+      @moondb.Value::Array([@moondb.Value::Int(1), @moondb.Value::Text("x")]),
+    ]),
     "v '[1,\\\"x\\\"]'",
   )
+  let vec = FixedArray::from_array([Float::from_int(1), Float::from_int(0)])
+  assert_eq(q("v ?", [@moondb.Value::Vector(vec)]), "v x'0000803f00000000'")
 }
 
 ///|
@@ -63,7 +71,7 @@ test "decode_text_value maps numeric, temporal, json and unsigned columns" {
       charset: 33,
       flags: 0,
     }) ==
-    @moondb.Numeric("3.14"),
+    @moondb.Value::Numeric("3.14"),
     true,
   )
   assert_eq(
@@ -73,7 +81,7 @@ test "decode_text_value maps numeric, temporal, json and unsigned columns" {
       charset: 33,
       flags: 0,
     }) ==
-    @moondb.Time("2026-11-03T19:40:35"),
+    @moondb.Value::Time("2026-11-03T19:40:35"),
     true,
   )
   assert_eq(
@@ -83,7 +91,7 @@ test "decode_text_value maps numeric, temporal, json and unsigned columns" {
       charset: 33,
       flags: 0,
     }) ==
-    @moondb.Json("{\"k\":1}"),
+    @moondb.Value::Json("{\"k\":1}"),
     true,
   )
   // A LONG with UNSIGNED_FLAG above Int32 max widens to Int64, not a wrapped Int.
@@ -94,7 +102,7 @@ test "decode_text_value maps numeric, temporal, json and unsigned columns" {
       charset: 63,
       flags: 32,
     }) ==
-    @moondb.Int64(4294967295L),
+    @moondb.Value::Int64(4294967295L),
     true,
   )
 }
@@ -102,27 +110,27 @@ test "decode_text_value maps numeric, temporal, json and unsigned columns" {
 ///|
 test "bind_params escapes every string metacharacter" {
   // NUL, newline, carriage return, backslash, single quote, double quote, Ctrl-Z.
-  assert_eq(q("?", [@moondb.Text("a\u{00}b")]), "'a\\0b'")
-  assert_eq(q("?", [@moondb.Text("a\nb")]), "'a\\nb'")
-  assert_eq(q("?", [@moondb.Text("a\rb")]), "'a\\rb'")
-  assert_eq(q("?", [@moondb.Text("a\\b")]), "'a\\\\b'")
-  assert_eq(q("?", [@moondb.Text("a'b")]), "'a\\'b'")
-  assert_eq(q("?", [@moondb.Text("a\"b")]), "'a\\\"b'")
-  assert_eq(q("?", [@moondb.Text("a\u{1a}b")]), "'a\\Zb'")
+  assert_eq(q("?", [@moondb.Value::Text("a\u{00}b")]), "'a\\0b'")
+  assert_eq(q("?", [@moondb.Value::Text("a\nb")]), "'a\\nb'")
+  assert_eq(q("?", [@moondb.Value::Text("a\rb")]), "'a\\rb'")
+  assert_eq(q("?", [@moondb.Value::Text("a\\b")]), "'a\\\\b'")
+  assert_eq(q("?", [@moondb.Value::Text("a'b")]), "'a\\'b'")
+  assert_eq(q("?", [@moondb.Value::Text("a\"b")]), "'a\\\"b'")
+  assert_eq(q("?", [@moondb.Value::Text("a\u{1a}b")]), "'a\\Zb'")
   // Multibyte UTF-8 passes through untouched (escaping works on ASCII bytes only).
-  assert_eq(q("?", [@moondb.Text("héllo 世界")]), "'héllo 世界'")
+  assert_eq(q("?", [@moondb.Value::Text("héllo 世界")]), "'héllo 世界'")
 }
 
 ///|
 test "bind_params: a ? inside a quoted span is data, not a placeholder" {
   // Single-quoted string, double-quoted string, and backtick identifier each hide ?.
   assert_eq(
-    q("SELECT '?' , \"?\" , `c?l` , ?", [@moondb.Int(1)]),
+    q("SELECT '?' , \"?\" , `c?l` , ?", [@moondb.Value::Int(1)]),
     "SELECT '?' , \"?\" , `c?l` , 1",
   )
   // An escaped quote inside a single-quoted literal does not end it early.
   assert_eq(
-    q("WHERE a = 'it\\'s ? here' AND b = ?", [@moondb.Int(9)]),
+    q("WHERE a = 'it\\'s ? here' AND b = ?", [@moondb.Value::Int(9)]),
     "WHERE a = 'it\\'s ? here' AND b = 9",
   )
 }
@@ -141,11 +149,17 @@ fn bind_error(sql : String, params : Array[@moondb.Value]) -> Bool {
 ///|
 test "bind_params rejects a parameter-count mismatch in both directions" {
   // Too few parameters for the placeholders.
-  assert_eq(bind_error("a=? b=?", [@moondb.Int(1)]), true)
+  assert_eq(bind_error("a=? b=?", [@moondb.Value::Int(1)]), true)
   // Too many parameters for the placeholders.
-  assert_eq(bind_error("a=?", [@moondb.Int(1), @moondb.Int(2)]), true)
+  assert_eq(
+    bind_error("a=?", [@moondb.Value::Int(1), @moondb.Value::Int(2)]),
+    true,
+  )
   // Exactly right does not raise.
-  assert_eq(bind_error("a=? b=?", [@moondb.Int(1), @moondb.Int(2)]), false)
+  assert_eq(
+    bind_error("a=? b=?", [@moondb.Value::Int(1), @moondb.Value::Int(2)]),
+    false,
+  )
 }
 
 ///|

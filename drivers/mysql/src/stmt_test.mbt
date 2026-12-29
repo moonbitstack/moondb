@@ -20,7 +20,10 @@ test "COM_STMT_PREPARE_OK decodes the handle and the counts" {
 
 ///|
 test "COM_STMT_EXECUTE sets the NULL bitmap and binds VAR_STRING values" {
-  let pkt = @moonmysql.build_stmt_execute(7, [@moondb.Int(1), @moondb.Null])
+  let pkt = @moonmysql.build_stmt_execute(7, [
+    @moondb.Value::Int(1),
+    @moondb.Value::Null,
+  ])
   assert_eq(pkt[0].to_int(), 0x17)
   // flags (5) = no cursor, iteration count (6..9) = 1, NULL bitmap at 10.
   assert_eq(pkt[10].to_int(), 0x02) // bit 1 set for the second parameter
@@ -132,8 +135,8 @@ fn type_words(pkt : Bytes, n : Int32) -> Array[Int32] {
 ///|
 test "COM_STMT_EXECUTE declares a binary parameter as BLOB, not text" {
   let pkt = @moonmysql.build_stmt_execute(9, [
-    @moondb.Blob(b"\x00\x01\xff"),
-    @moondb.Uuid(
+    @moondb.Value::Blob(b"\x00\x01\xff"),
+    @moondb.Value::Uuid(
       b"\x00\x11\x22\x33\x44\x55\x66\x77\x88\x99\xaa\xbb\xcc\xdd\xee\xff",
     ),
   ])
@@ -146,11 +149,11 @@ test "COM_STMT_EXECUTE declares a binary parameter as BLOB, not text" {
 ///|
 test "COM_STMT_EXECUTE sends numbers as their text form and a bool as 1/0" {
   let pkt = @moonmysql.build_stmt_execute(9, [
-    @moondb.Int(42),
-    @moondb.Int64(-7L),
-    @moondb.Double(1.5),
-    @moondb.Bool(true),
-    @moondb.Text("hi"),
+    @moondb.Value::Int(42),
+    @moondb.Value::Int64(-7L),
+    @moondb.Value::Double(1.5),
+    @moondb.Value::Bool(true),
+    @moondb.Value::Text("hi"),
   ])
   // The server coerces VAR_STRING to the column type, so every non-binary value
   // travels as text; NULL is the only parameter with a type of its own besides BLOB.
@@ -164,11 +167,53 @@ test "COM_STMT_EXECUTE sends numbers as their text form and a bool as 1/0" {
 
 ///|
 test "COM_STMT_EXECUTE leaves a NULL parameter out of the value stream" {
-  let pkt = @moonmysql.build_stmt_execute(9, [@moondb.Null, @moondb.Text("x")])
+  let pkt = @moonmysql.build_stmt_execute(9, [
+    @moondb.Value::Null,
+    @moondb.Value::Text("x"),
+  ])
   assert_eq(type_words(pkt, 2), [6, 253])
   // Bitmap bit 0 set for the NULL; only the second value follows the type words.
   assert_eq(pkt[10].to_int(), 0x01)
   let base = 12 + 2 * 2
   assert_eq(pkt[base].to_int(), 1)
   assert_eq(pkt[base + 1].to_int(), 120)
+}
+
+///|
+test "COM_RESET_CONNECTION encodes opcode 0x1F" {
+  assert_eq(@moonmysql.build_reset_connection(), b"\x1f")
+}
+
+///|
+test "VECTOR binary encoding and decoding roundtrip" {
+  let xs : FixedArray[Float] = FixedArray::from_array([
+    Float::from_int(1),
+    Float::from_double(-2.5),
+    Float::from_double(3.25),
+  ])
+  let bytes = @moonmysql.encode_vector_bytes(xs)
+  assert_eq(bytes.length(), 12)
+  let decoded = @moonmysql.decode_vector_bytes(bytes)
+  assert_eq(decoded == @moondb.Value::Vector(xs), true)
+  // Prepared statement declares Vector as MYSQL_TYPE_BLOB (252).
+  let pkt = @moonmysql.build_stmt_execute(3, [@moondb.Value::Vector(xs)])
+  assert_eq(type_words(pkt, 1), [252])
+  // Binary row decoder handles MYSQL_TYPE_VECTOR (242).
+  let cols : Array[@moonmysql.ColumnDef] = [col("emb", 242, 63)]
+  let row_buf = Buffer()
+  row_buf.write_byte(b'\x00')
+  row_buf.write_byte(b'\x00')
+  row_buf.write_byte(b'\x0c')
+  row_buf.write_bytesview(bytes[:])
+  let row = @moonmysql.decode_binary_row(row_buf.to_bytes(), cols)
+  assert_eq(row.values[0] == @moondb.Value::Vector(xs), true)
+  // Malformed length rejected.
+  let bad = try {
+    @moonmysql.decode_vector_bytes(b"\x01\x02\x03") |> ignore
+    false
+  } catch {
+    @moonmysql.ProtocolError(_) => true
+    _ => false
+  }
+  assert_eq(bad, true)
 }

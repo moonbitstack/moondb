@@ -33,4 +33,24 @@ pub impl @moondb.AsyncCursor for BlockingCursor with fn close(self) -> Unit {
 }
 
 ///|
-pub extend BlockingCursor with @moondb.AsyncCursor::{close, next}
+pub impl @moondb.AsyncCursor for BlockingCursor with fn columns(self) -> Array[
+  String,
+] {
+  self.cursor.columns()
+}
+
+///|
+pub impl @moondb.AsyncCursor for BlockingCursor with fn fetch_many(
+  self,
+  max_rows,
+) -> Array[@moondb.Row] raise @moondb.DbError {
+  self.cursor.fetch_many(max_rows)
+}
+
+///|
+pub extend BlockingCursor with @moondb.AsyncCursor::{
+  close,
+  next,
+  columns,
+  fetch_many,
+}

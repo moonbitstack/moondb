@@ -30,7 +30,7 @@ impl @moondb.AsyncDriver for FakeDriver with fn execute(
 ) -> ExecResult raise DbError {
   self.log.push("execute:" + sql + ":" + params.length().to_string())
   if self.fail {
-    raise @moondb.QueryError("fake execute failed")
+    raise @moondb.DbError::QueryError("fake execute failed")
   }
   { rows_affected: 1L, last_insert_id: 233L, }
 }
@@ -43,7 +43,7 @@ impl @moondb.AsyncDriver for FakeDriver with fn query(
 ) -> Array[Row] raise DbError {
   self.log.push("query:" + sql + ":" + params.length().to_string())
   if self.fail {
-    raise @moondb.QueryError("fake query failed")
+    raise @moondb.DbError::QueryError("fake query failed")
   }
   self.rows
 }
@@ -70,14 +70,17 @@ impl @moondb.AsyncDriver for FakeDriver with fn close(self : FakeDriver) -> Unit
 
 ///|
 fn row(id : Int32, name : String) -> Row {
-  { columns: ["id", "name"], values: [@moondb.Int(id), @moondb.Text(name)], }
+  {
+    columns: ["id", "name"],
+    values: [@moondb.Value::Int(id), @moondb.Value::Text(name)],
+  }
 }
 
 ///|
 async test "async seam: a fake driver drives every method through the trait object" {
   let fake = FakeDriver::new([row(1, "heke1228"), row(2, "qwq")])
   let drv : &@moondb.AsyncDriver = fake
-  let r = drv.execute("INSERT INTO t VALUES (?)", [@moondb.Int(233)])
+  let r = drv.execute("INSERT INTO t VALUES (?)", [@moondb.Value::Int(233)])
   assert_eq(r.rows_affected, 1L)
   assert_eq(r.last_insert_id, 233L)
   let rows = drv.query("SELECT id, name FROM t", [])
@@ -100,7 +103,7 @@ async test "async seam: default query_stream yields exactly what query returns" 
   // FakeDriver does not override query_stream, so this is moondb's default:
   // materialise via `query`, hand back an AsyncArrayCursor.
   let cur = drv.query_stream("SELECT id, name FROM t WHERE id > ?", [
-    @moondb.Int(0),
+    @moondb.Value::Int(0),
   ])
   // The default has to forward the statement and its params to `query` untouched.
   // Asserting only on the rows would miss that: a default that dropped the params
@@ -163,8 +166,8 @@ async test "integration: PgConn drives a statement and a query through @moondb.A
   drv.execute("DROP TABLE IF EXISTS moon_pg_async", []) |> ignore
   drv.execute("CREATE TABLE moon_pg_async (id int, name text)", []) |> ignore
   let ins = drv.execute("INSERT INTO moon_pg_async VALUES (?, ?)", [
-    @moondb.Int(1),
-    @moondb.Text("heke1228"),
+    @moondb.Value::Int(1),
+    @moondb.Value::Text("heke1228"),
   ])
   assert_eq(ins.rows_affected, 1L)
   let rows = drv.query("SELECT id, name FROM moon_pg_async ORDER BY id", [])
@@ -175,16 +178,16 @@ async test "integration: PgConn drives a statement and a query through @moondb.A
   // A transaction bracket, rolled back through the seam.
   drv.begin()
   drv.execute("INSERT INTO moon_pg_async VALUES (?, ?)", [
-    @moondb.Int(2),
-    @moondb.Text("qwq"),
+    @moondb.Value::Int(2),
+    @moondb.Value::Text("qwq"),
   ])
   |> ignore
   drv.rollback()
   assert_eq(drv.query("SELECT count(*) FROM moon_pg_async", [])[0].int64(0), 1L)
   drv.begin()
   drv.execute("INSERT INTO moon_pg_async VALUES (?, ?)", [
-    @moondb.Int(3),
-    @moondb.Text("hhh"),
+    @moondb.Value::Int(3),
+    @moondb.Value::Text("hhh"),
   ])
   |> ignore
   drv.commit()
@@ -200,7 +203,9 @@ async test "integration: seam query_stream is the live cursor, not the materiali
   drv.execute("DROP TABLE IF EXISTS moon_pg_async_s", []) |> ignore
   drv.execute("CREATE TABLE moon_pg_async_s (id int)", []) |> ignore
   for i in 1..<5 {
-    drv.execute("INSERT INTO moon_pg_async_s VALUES (?)", [@moondb.Int(i)])
+    drv.execute("INSERT INTO moon_pg_async_s VALUES (?)", [
+      @moondb.Value::Int(i),
+    ])
     |> ignore
   }
   let cur = drv.query_stream("SELECT id FROM moon_pg_async_s ORDER BY id", [])

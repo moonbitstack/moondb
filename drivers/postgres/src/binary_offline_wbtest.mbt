@@ -98,9 +98,12 @@ async test "offline: a binary query describes the statement, then binds per-type
     })
     let rows = conn.query("SELECT id, at, total FROM t", [], binary=true)
     assert_eq(rows.length(), 1)
-    assert_eq(rows[0].values[0] == @moondb.Int(7), true)
-    assert_eq(rows[0].values[1] == @moondb.Time("2026-11-03T19:40:35+00"), true)
-    assert_eq(rows[0].values[2] == @moondb.Int64(9000000000L), true)
+    assert_eq(rows[0].values[0] == @moondb.Value::Int(7), true)
+    assert_eq(
+      rows[0].values[1] == @moondb.Value::Time("2026-11-03T19:40:35+00"),
+      true,
+    )
+    assert_eq(rows[0].values[2] == @moondb.Value::Int64(9000000000L), true)
   })
 }
 
@@ -137,9 +140,9 @@ async test "offline: a repeated binary query binds the recorded types instead of
       peer.send(srv_ready())
     })
     let first = conn.query("SELECT n FROM cached", [], binary=true)
-    assert_eq(first[0].values[0] == @moondb.Int(1), true)
+    assert_eq(first[0].values[0] == @moondb.Value::Int(1), true)
     let second = conn.query("SELECT n FROM cached", [], binary=true)
-    assert_eq(second[0].values[0] == @moondb.Int(2), true)
+    assert_eq(second[0].values[0] == @moondb.Value::Int(2), true)
     // The column name came from the recorded description, not from the wire: a
     // binary result carries no RowDescription at all.
     assert_eq(second[0].columns[0], "n")
@@ -183,9 +186,9 @@ async test "offline: the recorded types belong to one statement text" {
       peer.send(srv_ready())
     })
     let first = conn.query("SELECT n FROM a", [], binary=true)
-    assert_eq(first[0].values[0] == @moondb.Int(1), true)
+    assert_eq(first[0].values[0] == @moondb.Value::Int(1), true)
     let second = conn.query("SELECT t FROM b", [], binary=true)
-    assert_eq(second[0].values[0] == @moondb.Text("nv"), true)
+    assert_eq(second[0].values[0] == @moondb.Value::Text("nv"), true)
   })
 }
 
@@ -252,8 +255,8 @@ async test "offline: a prepared binary handle describes once and binds formats" 
     let stmt = conn.prepare_stmt("SELECT n, flag FROM t", binary=true)
     let rows = @moondb.AsyncStmt::query(stmt)
     assert_eq(rows.length(), 1)
-    assert_eq(rows[0].values[0] == @moondb.Int(5), true)
-    assert_eq(rows[0].values[1] == @moondb.Bool(true), true)
+    assert_eq(rows[0].values[0] == @moondb.Value::Int(5), true)
+    assert_eq(rows[0].values[1] == @moondb.Value::Bool(true), true)
     @moondb.AsyncStmt::close(stmt)
   })
 }

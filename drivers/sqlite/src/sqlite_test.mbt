@@ -19,20 +19,20 @@ test "sqlite: CREATE / INSERT (bound params) / SELECT round-trips real rows" {
   )
   |> ignore
   let r1 = db.execute("INSERT INTO users (name, age) VALUES (?, ?)", [
-    @moondb.Text("alice"),
-    @moondb.Int(30),
+    @moondb.Value::Text("alice"),
+    @moondb.Value::Int(30),
   ])
   assert_eq(r1.rows_affected, 1L)
   assert_eq(r1.last_insert_id, 1L)
   db.execute("INSERT INTO users (name, age) VALUES (?, ?)", [
-    @moondb.Text("bob"),
-    @moondb.Int(17),
+    @moondb.Value::Text("bob"),
+    @moondb.Value::Int(17),
   ])
   |> ignore
   // WHERE / ORDER BY reach the real engine; the bound 18 filters bob out.
   let rows = db.query(
     "SELECT name, age FROM users WHERE age > ? ORDER BY name ASC",
-    [@moondb.Int(18)],
+    [@moondb.Value::Int(18)],
   )
   assert_eq(rows.length(), 1)
   assert_eq(rows[0].text(0), "alice")
@@ -45,10 +45,11 @@ test "sqlite: CREATE / INSERT (bound params) / SELECT round-trips real rows" {
 test "sqlite: an injection string is bound, never executed" {
   let db = open_mem()
   db.execute("CREATE TABLE t (name TEXT)", []) |> ignore
-  db.execute("INSERT INTO t (name) VALUES (?)", [@moondb.Text("safe")])
+  db.execute("INSERT INTO t (name) VALUES (?)", [@moondb.Value::Text("safe")])
   |> ignore
   let evil = "'; DROP TABLE t; --"
-  db.execute("INSERT INTO t (name) VALUES (?)", [@moondb.Text(evil)]) |> ignore
+  db.execute("INSERT INTO t (name) VALUES (?)", [@moondb.Value::Text(evil)])
+  |> ignore
   // The table survives (DROP never ran) and holds both literal strings.
   let rows = db.query("SELECT name FROM t ORDER BY name ASC", [])
   assert_eq(rows.length(), 2)
@@ -63,17 +64,17 @@ test "sqlite: UPDATE and DELETE report real affected-row counts" {
   db.execute("CREATE TABLE p (id INTEGER, qty INTEGER)", []) |> ignore
   for i = 1; i <= 3; i = i + 1 {
     db.execute("INSERT INTO p (id, qty) VALUES (?, ?)", [
-      @moondb.Int(i),
-      @moondb.Int(i),
+      @moondb.Value::Int(i),
+      @moondb.Value::Int(i),
     ])
     |> ignore
   }
   let up = db.execute("UPDATE p SET qty = ? WHERE id > ?", [
-    @moondb.Int(99),
-    @moondb.Int(1),
+    @moondb.Value::Int(99),
+    @moondb.Value::Int(1),
   ])
   assert_eq(up.rows_affected, 2L)
-  let del = db.execute("DELETE FROM p WHERE qty = ?", [@moondb.Int(99)])
+  let del = db.execute("DELETE FROM p WHERE qty = ?", [@moondb.Value::Int(99)])
   assert_eq(del.rows_affected, 2L)
   let rows = db.query("SELECT id FROM p", [])
   assert_eq(rows.length(), 1)
@@ -87,12 +88,14 @@ test "sqlite: transaction rollback undoes its work, commit keeps it" {
   db.execute("CREATE TABLE acc (n INTEGER)", []) |> ignore
   // Rolled-back work must vanish.
   db.begin()
-  db.execute("INSERT INTO acc (n) VALUES (?)", [@moondb.Int(1)]) |> ignore
+  db.execute("INSERT INTO acc (n) VALUES (?)", [@moondb.Value::Int(1)])
+  |> ignore
   db.rollback()
   assert_eq(db.query("SELECT n FROM acc", []).length(), 0)
   // Committed work must persist.
   db.begin()
-  db.execute("INSERT INTO acc (n) VALUES (?)", [@moondb.Int(2)]) |> ignore
+  db.execute("INSERT INTO acc (n) VALUES (?)", [@moondb.Value::Int(2)])
+  |> ignore
   db.commit()
   let rows = db.query("SELECT n FROM acc", [])
   assert_eq(rows.length(), 1)
@@ -106,9 +109,9 @@ test "sqlite: Double and Blob storage classes round-trip through bind + decode" 
   db.execute("CREATE TABLE m (k TEXT, r REAL, b BLOB)", []) |> ignore
   let blob = b"\x00\x01\xfe\xff"
   db.execute("INSERT INTO m (k, r, b) VALUES (?, ?, ?)", [
-    @moondb.Text("pi"),
-    @moondb.Double(3.5),
-    @moondb.Blob(blob),
+    @moondb.Value::Text("pi"),
+    @moondb.Value::Double(3.5),
+    @moondb.Value::Blob(blob),
   ])
   |> ignore
   let rows = db.query("SELECT k, r, b FROM m", [])
@@ -141,7 +144,7 @@ test "sqlite: a bad statement carries SQLite's message and its result code" {
     db.query("SELECT * FROM does_not_exist", []) |> ignore
     None
   } catch {
-    @moondb.Server(detail) => Some(detail)
+    @moondb.DbError::Server(detail) => Some(detail)
     other => raise other
   }
   match caught {
@@ -161,8 +164,8 @@ test "sqlite query_stream steps rows lazily and matches query" {
   db.execute("CREATE TABLE s (id INTEGER, name TEXT)", []) |> ignore
   for i in 1..<6 {
     db.execute("INSERT INTO s VALUES (?, ?)", [
-      @moondb.Int(i),
-      @moondb.Text("n" + i.to_string()),
+      @moondb.Value::Int(i),
+      @moondb.Value::Text("n" + i.to_string()),
     ])
     |> ignore
   }

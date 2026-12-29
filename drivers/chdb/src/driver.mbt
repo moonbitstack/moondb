@@ -8,6 +8,12 @@ pub impl @moondb.AsyncDriver for ClickHouseConn with fn dialect(_self) {
 }
 
 ///|
+/// Open capability descriptor for ClickHouse.
+pub impl @moondb.AsyncDriver for ClickHouseConn with fn spec(_self) {
+  @moondb.clickhouse_spec
+}
+
+///|
 /// Run a non-row statement; the server's summary header reports the rows written.
 pub impl @moondb.AsyncDriver for ClickHouseConn with fn execute(
   self,
@@ -52,6 +58,7 @@ pub impl @moondb.AsyncDriver for ClickHouseConn with fn ping(self) -> Bool {
 ///|
 pub extend ClickHouseConn with @moondb.AsyncDriver::{
   dialect,
+  spec,
   query_stream,
   prepare,
   capabilities,

@@ -33,11 +33,11 @@ test "COM_STMT_SEND_LONG_DATA frames the command, statement, parameter and slice
 test "a parameter is streamed only once it reaches one chunk" {
   let chunk = @moonmysql.long_data_chunk
   let params : Array[@moondb.Value] = [
-    @moondb.Text("small"),
-    @moondb.Blob(fill(chunk - 1, b'\x07')),
-    @moondb.Blob(fill(chunk, b'\x07')),
-    @moondb.Null,
-    @moondb.Text("x".repeat(chunk)),
+    @moondb.Value::Text("small"),
+    @moondb.Value::Blob(fill(chunk - 1, b'\x07')),
+    @moondb.Value::Blob(fill(chunk, b'\x07')),
+    @moondb.Value::Null,
+    @moondb.Value::Text("x".repeat(chunk)),
   ]
   let streamed = @moonmysql.long_data_params(params)
   // Index 1 is one byte short, index 3 is NULL: both travel in the execute packet.
@@ -55,13 +55,17 @@ test "a parameter is streamed only once it reaches one chunk" {
 test "a streamed parameter is cut into whole chunks with the remainder last" {
   let chunk = @moonmysql.long_data_chunk
   // Exactly two chunks: two slices, and no empty trailer to mark the end.
-  let exact : Array[@moondb.Value] = [@moondb.Blob(fill(chunk * 2, b'\x01'))]
+  let exact : Array[@moondb.Value] = [
+    @moondb.Value::Blob(fill(chunk * 2, b'\x01')),
+  ]
   let exact_slices = @moonmysql.long_data_slices(exact, 0)
   assert_eq(exact_slices.length(), 2)
   assert_eq(exact_slices[0].length(), chunk)
   assert_eq(exact_slices[1].length(), chunk)
   // Two chunks and five bytes: the remainder is its own slice.
-  let odd : Array[@moondb.Value] = [@moondb.Blob(fill(chunk * 2 + 5, b'\x02'))]
+  let odd : Array[@moondb.Value] = [
+    @moondb.Value::Blob(fill(chunk * 2 + 5, b'\x02')),
+  ]
   let odd_slices = @moonmysql.long_data_slices(odd, 0)
   assert_eq(odd_slices.length(), 3)
   assert_eq(odd_slices[0].length(), chunk)
@@ -79,8 +83,8 @@ test "a streamed parameter is cut into whole chunks with the remainder last" {
 ///|
 test "the execute packet declares a streamed parameter's type but omits its value" {
   let params : Array[@moondb.Value] = [
-    @moondb.Text("abc"),
-    @moondb.Blob(b"\x00\x01\x02\x03"),
+    @moondb.Value::Text("abc"),
+    @moondb.Value::Blob(b"\x00\x01\x02\x03"),
   ]
   let inline = @moonmysql.build_stmt_execute(9, params)
   let streamed = @moonmysql.build_stmt_execute(9, params, streamed=[1])

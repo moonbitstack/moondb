@@ -40,11 +40,11 @@ fn read_result(result : Int64) -> Array[@moondb.Row] raise @moondb.DbError {
 /// column of nullable integers does not turn its missing values into zeros.
 fn cell(result : Int64, col : Int32, row : Int64) -> @moondb.Value {
   match ffi_cell_kind(result, col, row) {
-    0 => @moondb.Null
-    1 => @moondb.Int64(ffi_cell_int(result, col, row))
-    2 => @moondb.Double(ffi_cell_double(result, col, row))
-    3 => @moondb.Bool(ffi_cell_bool(result, col, row) != 0)
-    5 => @moondb.Blob(ffi_cell_blob(result, col, row))
-    _ => @moondb.Text(bytes_to_str(ffi_cell_text(result, col, row)))
+    0 => @moondb.Value::Null
+    1 => @moondb.Value::Int64(ffi_cell_int(result, col, row))
+    2 => @moondb.Value::Double(ffi_cell_double(result, col, row))
+    3 => @moondb.Value::Bool(ffi_cell_bool(result, col, row) != 0)
+    5 => @moondb.Value::Blob(ffi_cell_blob(result, col, row))
+    _ => @moondb.Value::Text(bytes_to_str(ffi_cell_text(result, col, row)))
   }
 }

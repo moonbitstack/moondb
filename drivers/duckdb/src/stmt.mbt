@@ -28,8 +28,23 @@ pub fn DuckdbStmt::new(
 ///|
 fn DuckdbStmt::ensure_open(self : DuckdbStmt) -> Unit raise @moondb.DbError {
   if self.closed {
-    raise @moondb.Closed
+    raise @moondb.DbError::Closed
   }
+}
+
+///|
+/// Format a fixed-length float vector as a DuckDB array literal (e.g. `[1,2,3]`).
+pub fn format_vector(values : FixedArray[Float]) -> String {
+  let sb = StringBuilder()
+  sb.write_char('[')
+  for i = 0; i < values.length(); i = i + 1 {
+    if i > 0 {
+      sb.write_char(',')
+    }
+    sb.write_string(values[i].to_string())
+  }
+  sb.write_char(']')
+  sb.to_string()
 }
 
 ///|
@@ -42,27 +57,30 @@ fn DuckdbStmt::bind_all(self : DuckdbStmt) -> Unit raise @moondb.DbError {
   for i = 0; i < self.params.length(); i = i + 1 {
     let value = self.params[i]
     let (kind, i64, d, bool, bytes) = match value {
-      @moondb.Null => (0, 0L, 0.0, 0, b"")
-      @moondb.Bool(v) => (3, 0L, 0.0, if v { 1 } else { 0 }, b"")
-      @moondb.Int(v) => (1, v.to_int64(), 0.0, 0, b"")
-      @moondb.Int64(v) => (1, v, 0.0, 0, b"")
-      @moondb.Double(v) => (2, 0L, v, 0, b"")
-      @moondb.Text(v) => (4, 0L, 0.0, 0, @utf8.encode(v))
-      @moondb.Time(v) => (4, 0L, 0.0, 0, @utf8.encode(v))
-      @moondb.Numeric(v) => (4, 0L, 0.0, 0, @utf8.encode(v))
-      @moondb.Json(v) => (4, 0L, 0.0, 0, @utf8.encode(v))
-      @moondb.Uuid(v) => (5, 0L, 0.0, 0, v)
-      @moondb.Blob(v) => (5, 0L, 0.0, 0, v)
+      @moondb.Value::Null => (0, 0L, 0.0, 0, b"")
+      @moondb.Value::Bool(v) => (3, 0L, 0.0, if v { 1 } else { 0 }, b"")
+      @moondb.Value::Int(v) => (1, v.to_int64(), 0.0, 0, b"")
+      @moondb.Value::Int64(v) => (1, v, 0.0, 0, b"")
+      @moondb.Value::Float(v) => (2, 0L, v.to_double(), 0, b"")
+      @moondb.Value::Double(v) => (2, 0L, v, 0, b"")
+      @moondb.Value::Text(v) => (4, 0L, 0.0, 0, @utf8.encode(v))
+      @moondb.Value::Time(v) => (4, 0L, 0.0, 0, @utf8.encode(v))
+      @moondb.Value::Numeric(v) => (4, 0L, 0.0, 0, @utf8.encode(v))
+      @moondb.Value::Json(v) => (4, 0L, 0.0, 0, @utf8.encode(v))
+      @moondb.Value::Uuid(v) => (5, 0L, 0.0, 0, v)
+      @moondb.Value::Blob(v) => (5, 0L, 0.0, 0, v)
+      @moondb.Value::Vector(v) =>
+        (4, 0L, 0.0, 0, @utf8.encode(format_vector(v)))
       // DuckDB has no array binding through this API; its array column type is read
       // back as text, so a caller that needs to write one passes the literal.
-      @moondb.Array(_) =>
-        raise @moondb.TypeError(
+      @moondb.Value::Array(_) =>
+        raise @moondb.DbError::TypeError(
           "a DuckDB array parameter is not supported; bind its text form instead",
         )
     }
     let rc = ffi_bind(self.handle, i + 1, kind, i64, d, bool, bytes)
     if rc != 0 {
-      raise @moondb.TypeError(
+      raise @moondb.DbError::TypeError(
         "cannot bind parameter " +
         (i + 1).to_string() +
         ": " +

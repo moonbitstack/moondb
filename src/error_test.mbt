@@ -29,8 +29,8 @@ test "db error show matches to_string" {
 
 ///|
 test "server error carries sqlstate, code and class" {
-  let e : @moondb.DbError = @moondb.Server(@moondb.ServerDetail::{
-    kind: @moondb.Programming,
+  let e : @moondb.DbError = @moondb.DbError::Server(@moondb.ServerDetail::{
+    kind: @moondb.ErrorKind::Programming,
     sqlstate: Some("42P01"),
     code: None,
     message: "relation \"hero\" does not exist",
@@ -38,7 +38,7 @@ test "server error carries sqlstate, code and class" {
     hint: None,
     severity: Some("ERROR"),
   })
-  assert_eq(e.kind(), @moondb.Programming)
+  assert_eq(e.kind(), @moondb.ErrorKind::Programming)
   assert_eq(e.sqlstate(), Some("42P01"))
   assert_eq(e.code(), None)
   assert_eq(
@@ -49,8 +49,8 @@ test "server error carries sqlstate, code and class" {
 
 ///|
 test "a mysql server error carries its errno" {
-  let e : @moondb.DbError = @moondb.Server(@moondb.ServerDetail::{
-    kind: @moondb.Integrity,
+  let e : @moondb.DbError = @moondb.DbError::Server(@moondb.ServerDetail::{
+    kind: @moondb.ErrorKind::Integrity,
     sqlstate: Some("23000"),
     code: Some(1062),
     message: "Duplicate entry 'x' for key 'k'",
@@ -58,7 +58,7 @@ test "a mysql server error carries its errno" {
     hint: None,
     severity: None,
   })
-  assert_eq(e.kind(), @moondb.Integrity)
+  assert_eq(e.kind(), @moondb.ErrorKind::Integrity)
   assert_eq(e.sqlstate(), Some("23000"))
   assert_eq(e.code(), Some(1062))
   assert_eq(
@@ -71,55 +71,63 @@ test "a mysql server error carries its errno" {
 test "non-server errors carry no sqlstate and a sensible class" {
   assert_eq(
     (ConnectError("down") : @moondb.DbError).kind(),
-    @moondb.Operational,
+    @moondb.ErrorKind::Operational,
   )
-  assert_eq((QueryError("bad") : @moondb.DbError).kind(), @moondb.Database)
-  assert_eq((TypeError("wrong") : @moondb.DbError).kind(), @moondb.Interface)
-  assert_eq((Closed : @moondb.DbError).kind(), @moondb.Interface)
+  assert_eq(
+    (QueryError("bad") : @moondb.DbError).kind(),
+    @moondb.ErrorKind::Database,
+  )
+  assert_eq(
+    (TypeError("wrong") : @moondb.DbError).kind(),
+    @moondb.ErrorKind::Interface,
+  )
+  assert_eq((Closed : @moondb.DbError).kind(), @moondb.ErrorKind::Interface)
   assert_eq((QueryError("bad") : @moondb.DbError).sqlstate(), None)
   assert_eq((QueryError("bad") : @moondb.DbError).code(), None)
 }
 
 ///|
 test "classify_sqlstate maps the standard classes" {
-  assert_eq(@moondb.classify_sqlstate("23505"), @moondb.Integrity)
-  assert_eq(@moondb.classify_sqlstate("42P01"), @moondb.Programming)
-  assert_eq(@moondb.classify_sqlstate("40001"), @moondb.Operational)
-  assert_eq(@moondb.classify_sqlstate("22012"), @moondb.Data)
-  assert_eq(@moondb.classify_sqlstate("08006"), @moondb.Operational)
-  assert_eq(@moondb.classify_sqlstate("0A000"), @moondb.NotSupported)
-  assert_eq(@moondb.classify_sqlstate("XX000"), @moondb.Internal)
-  assert_eq(@moondb.classify_sqlstate(""), @moondb.Database)
-  assert_eq(@moondb.classify_sqlstate("ZZ999"), @moondb.Database)
+  assert_eq(@moondb.classify_sqlstate("23505"), @moondb.ErrorKind::Integrity)
+  assert_eq(@moondb.classify_sqlstate("42P01"), @moondb.ErrorKind::Programming)
+  assert_eq(@moondb.classify_sqlstate("40001"), @moondb.ErrorKind::Operational)
+  assert_eq(@moondb.classify_sqlstate("22012"), @moondb.ErrorKind::Data)
+  assert_eq(@moondb.classify_sqlstate("08006"), @moondb.ErrorKind::Operational)
+  assert_eq(@moondb.classify_sqlstate("0A000"), @moondb.ErrorKind::NotSupported)
+  assert_eq(@moondb.classify_sqlstate("XX000"), @moondb.ErrorKind::Internal)
+  assert_eq(@moondb.classify_sqlstate(""), @moondb.ErrorKind::Database)
+  assert_eq(@moondb.classify_sqlstate("ZZ999"), @moondb.ErrorKind::Database)
 }
 
 ///|
 test "DbError implements moonward ErrorClassified across all variants" {
   assert_eq(
     @moonward.ErrorClassified::error_class(
-      (@moondb.ConnectError("down") : @moondb.DbError),
+      (@moondb.DbError::ConnectError("down") : @moondb.DbError),
     ),
     @moonward.Broken,
   )
   assert_eq(
-    @moonward.ErrorClassified::error_class((@moondb.Closed : @moondb.DbError)),
+    @moonward.ErrorClassified::error_class(
+      (@moondb.DbError::Closed : @moondb.DbError),
+    ),
     @moonward.Broken,
   )
   assert_eq(
     @moonward.ErrorClassified::error_class(
-      (@moondb.TypeError("bad") : @moondb.DbError),
+      (@moondb.DbError::TypeError("bad") : @moondb.DbError),
     ),
     @moonward.Refused,
   )
   assert_eq(
     @moonward.ErrorClassified::error_class(
-      (@moondb.QueryError("bad") : @moondb.DbError),
+      (@moondb.DbError::QueryError("bad") : @moondb.DbError),
     ),
     @moonward.Refused,
   )
 
   let mk_server = (kind : @moondb.ErrorKind, st : String?) => {
-    @moondb.Server(@moondb.ServerDetail::{
+    @moondb.DbError::Server(@moondb.ServerDetail::{
       kind,
       sqlstate: st,
       code: None,
@@ -131,47 +139,49 @@ test "DbError implements moonward ErrorClassified across all variants" {
   }
   assert_eq(
     @moonward.ErrorClassified::error_class(
-      mk_server(@moondb.Operational, Some("40001")),
+      mk_server(@moondb.ErrorKind::Operational, Some("40001")),
     ),
     @moonward.Exceeded,
   )
   assert_eq(
     @moonward.ErrorClassified::error_class(
-      mk_server(@moondb.Operational, Some("53300")),
+      mk_server(@moondb.ErrorKind::Operational, Some("53300")),
     ),
     @moonward.Exceeded,
   )
   assert_eq(
     @moonward.ErrorClassified::error_class(
-      mk_server(@moondb.Operational, Some("54000")),
+      mk_server(@moondb.ErrorKind::Operational, Some("54000")),
     ),
     @moonward.Exceeded,
   )
   assert_eq(
     @moonward.ErrorClassified::error_class(
-      mk_server(@moondb.Operational, Some("08006")),
-    ),
-    @moonward.Broken,
-  )
-  assert_eq(
-    @moonward.ErrorClassified::error_class(mk_server(@moondb.Operational, None)),
-    @moonward.Broken,
-  )
-  assert_eq(
-    @moonward.ErrorClassified::error_class(
-      mk_server(@moondb.Internal, Some("XX000")),
+      mk_server(@moondb.ErrorKind::Operational, Some("08006")),
     ),
     @moonward.Broken,
   )
   assert_eq(
     @moonward.ErrorClassified::error_class(
-      mk_server(@moondb.Integrity, Some("23505")),
+      mk_server(@moondb.ErrorKind::Operational, None),
+    ),
+    @moonward.Broken,
+  )
+  assert_eq(
+    @moonward.ErrorClassified::error_class(
+      mk_server(@moondb.ErrorKind::Internal, Some("XX000")),
+    ),
+    @moonward.Broken,
+  )
+  assert_eq(
+    @moonward.ErrorClassified::error_class(
+      mk_server(@moondb.ErrorKind::Integrity, Some("23505")),
     ),
     @moonward.Refused,
   )
   assert_eq(
     @moonward.ErrorClassified::error_class(
-      mk_server(@moondb.Programming, Some("42P01")),
+      mk_server(@moondb.ErrorKind::Programming, Some("42P01")),
     ),
     @moonward.Refused,
   )

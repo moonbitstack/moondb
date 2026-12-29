@@ -5,25 +5,27 @@ import {
   "moonbitlang/core/buffer",
   "moonbitlang/core/debug",
   "moonbitstack/mooncrypt/rsa",
-  "moonbitstack/moondb",
+  "moonbitstack/moondb/spec",
 }
 
 // Values
-pub fn bind_params(String, Array[@moondb.Value], mode? : QuoteMode) -> Bytes raise MysqlError
+pub fn bind_params(String, Array[@spec.Value], mode? : QuoteMode) -> Bytes raise MysqlError
 
 pub fn build_handshake_response(Handshake, String, Bytes, String, ssl? : Bool, charset? : Int32) -> Bytes raise MysqlError
+
+pub fn build_reset_connection() -> Bytes
 
 pub fn build_ssl_request(String, charset? : Int32) -> Bytes
 
 pub fn build_stmt_close(Int32) -> Bytes
 
-pub fn build_stmt_execute(Int32, Array[@moondb.Value], streamed? : Array[Int32]) -> Bytes
+pub fn build_stmt_execute(Int32, Array[@spec.Value], streamed? : Array[Int32]) -> Bytes
 
 pub fn build_stmt_prepare(String) -> Bytes
 
 pub fn build_stmt_send_long_data(Int32, Int32, Bytes) -> Bytes
 
-pub fn build_text_rows(Array[ColumnDef], Array[Bytes]) -> Array[@moondb.Row] raise MysqlError
+pub fn build_text_rows(Array[ColumnDef], Array[Bytes]) -> Array[@spec.Row] raise MysqlError
 
 pub fn bytes_to_string(Bytes) -> String
 
@@ -53,9 +55,13 @@ pub let client_transactions : Int32
 
 pub fn concat_bytes(Bytes, Bytes) -> Bytes
 
-pub fn decode_binary_row(Bytes, Array[ColumnDef]) -> @moondb.Row raise MysqlError
+pub fn decode_binary_row(Bytes, Array[ColumnDef]) -> @spec.Row raise MysqlError
 
-pub fn decode_text_value(Bytes?, ColumnDef) -> @moondb.Value raise MysqlError
+pub fn decode_text_value(Bytes?, ColumnDef) -> @spec.Value raise MysqlError
+
+pub fn decode_vector_bytes(Bytes) -> @spec.Value raise MysqlError
+
+pub fn encode_vector_bytes(FixedArray[Float]) -> Bytes
 
 pub fn eof_status(Bytes) -> Int32
 
@@ -71,9 +77,9 @@ pub fn is_ok_packet(Bytes) -> Bool
 
 pub let long_data_chunk : Int32
 
-pub fn long_data_params(Array[@moondb.Value]) -> Array[Int32]
+pub fn long_data_params(Array[@spec.Value]) -> Array[Int32]
 
-pub fn long_data_slices(Array[@moondb.Value], Int32) -> Array[Bytes]
+pub fn long_data_slices(Array[@spec.Value], Int32) -> Array[Bytes]
 
 pub let mariadb_client_cache_metadata : Int32
 

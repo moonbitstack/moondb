@@ -27,13 +27,16 @@ async test "integration: a prepared handle runs many times on one parse" {
   |> ignore
   let insert = conn.prepare("INSERT INTO moon_pg_stmt VALUES (?, ?)")
   for i in 1..<6 {
-    insert.bind([@moondb.Int(i), @moondb.Text("n" + i.to_string())])
+    insert.bind([
+      @moondb.Value::Int(i),
+      @moondb.Value::Text("n" + i.to_string()),
+    ])
     assert_eq(insert.execute().rows_affected, 1L)
   }
   let select = conn.prepare("SELECT name FROM moon_pg_stmt WHERE id = :id")
   assert_eq(select.params(), ["id"])
   let args : Map[String, @moondb.Value] = Map([])
-  args.set("id", @moondb.Int(3))
+  args.set("id", @moondb.Value::Int(3))
   select.bind_named(args)
   let rows = select.query()
   assert_eq(rows.length(), 1)
@@ -50,7 +53,7 @@ async test "integration: a prepared handle runs many times on one parse" {
     insert.execute() |> ignore
     "ran"
   } catch {
-    @moondb.Closed => "closed"
+    @moondb.DbError::Closed => "closed"
     _ => "other"
   }
   assert_eq(none, "closed")
@@ -104,9 +107,9 @@ async test "integration: a nested transaction undoes only its own level" {
     tx.driver().execute("INSERT INTO moon_pg_nested VALUES (1)", []) |> ignore
     tx.run(async fn(tx) raise @moondb.DbError {
       tx.driver().execute("INSERT INTO moon_pg_nested VALUES (2)", []) |> ignore
-      raise @moondb.QueryError("inner")
+      raise @moondb.DbError::QueryError("inner")
     }) catch {
-      @moondb.QueryError(_) => inner_failed = true
+      @moondb.DbError::QueryError(_) => inner_failed = true
       _ => ()
     }
     tx.driver().execute("INSERT INTO moon_pg_nested VALUES (3)", []) |> ignore

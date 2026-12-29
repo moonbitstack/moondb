@@ -45,23 +45,23 @@ async test "integration: a parameter past one chunk is streamed and arrives whol
   let big = payload(@moonmysql.long_data_chunk * 3 / 2 + 7, 3)
   let text = "π".repeat(@moonmysql.long_data_chunk / 2)
   conn.execute("INSERT INTO moon_my_long VALUES (?, ?, ?)", [
-    @moondb.Int(1),
-    @moondb.Blob(big),
-    @moondb.Text(text),
+    @moondb.Value::Int(1),
+    @moondb.Value::Blob(big),
+    @moondb.Value::Text(text),
   ])
   |> ignore
   // Just below the threshold: this one is bound inside the execute packet.
   let small = payload(@moonmysql.long_data_chunk - 1, 5)
   conn.execute("INSERT INTO moon_my_long VALUES (?, ?, ?)", [
-    @moondb.Int(2),
-    @moondb.Blob(small),
-    @moondb.Text("small"),
+    @moondb.Value::Int(2),
+    @moondb.Value::Blob(small),
+    @moondb.Value::Text("small"),
   ])
   |> ignore
 
   // Read back through the prepared (binary) path: the bytes match to the last one.
   let rows = conn.query("SELECT raw, body FROM moon_my_long WHERE id = 1", [
-    @moondb.Int(1),
+    @moondb.Value::Int(1),
   ])
   assert_eq(rows.length(), 1)
   let blob = rows[0].blob(0)
@@ -81,7 +81,7 @@ async test "integration: a parameter past one chunk is streamed and arrives whol
 
   // The parameter under the threshold took the inline path and is intact too.
   let small_rows = conn.query("SELECT raw FROM moon_my_long WHERE id = 2", [
-    @moondb.Int(2),
+    @moondb.Value::Int(2),
   ])
   assert_eq(first_difference(small_rows[0].blob(0), small), -1)
   conn.close()

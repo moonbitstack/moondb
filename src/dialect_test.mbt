@@ -102,7 +102,7 @@ test "Dialect::spec and DialectSpec::by_name cover all built-in dialects" {
 test "DialectSpec::custom supports Colon, Custom, and unquoted identifiers" {
   let ora = @moondb.DialectSpec::custom(
     "oracle",
-    placeholder_style=@moondb.Colon,
+    placeholder_style=@moondb.PlaceholderStyle::Colon,
     ident_quote_open="\"",
     ident_quote_close="\"",
     supports_returning=true,
@@ -114,7 +114,7 @@ test "DialectSpec::custom supports Colon, Custom, and unquoted identifiers" {
 
   let custom = @moondb.DialectSpec::custom(
     "custom",
-    placeholder_style=@moondb.Custom("$param_"),
+    placeholder_style=@moondb.PlaceholderStyle::Custom("$param_"),
     ident_quote_open="",
     ident_quote_close="",
   )

@@ -103,18 +103,20 @@ test "sqlite: more values than the statement has slots is an interface failure" 
   // surfaces because the driver reads the return code of every bind.
   assert_eq(
     kind_of(() => {
-      db.query("SELECT ?", [@moondb.Int(1), @moondb.Int(2)]) |> ignore
+      db.query("SELECT ?", [@moondb.Value::Int(1), @moondb.Value::Int(2)])
+      |> ignore
     }),
     "interface",
   )
   assert_eq(
     code_of(() => {
-      db.query("SELECT ?", [@moondb.Int(1), @moondb.Int(2)]) |> ignore
+      db.query("SELECT ?", [@moondb.Value::Int(1), @moondb.Value::Int(2)])
+      |> ignore
     }),
     Some(25),
   )
   // With as many values as slots, the same statement runs.
-  let rows = db.query("SELECT ?", [@moondb.Int(1)])
+  let rows = db.query("SELECT ?", [@moondb.Value::Int(1)])
   assert_eq(rows[0].int(0), 1)
   db.close()
 }
@@ -124,11 +126,11 @@ test "sqlite: a unique violation keeps its extended code through a prepared stat
   let db = @moonsqlite.SqliteDriver::open(":memory:")
   db.execute("CREATE TABLE u (name TEXT UNIQUE)", []) |> ignore
   let stmt = db.prepare("INSERT INTO u (name) VALUES (?)")
-  stmt.bind([@moondb.Text("a")])
+  stmt.bind([@moondb.Value::Text("a")])
   stmt.execute() |> ignore
   // The same handle, a second run: the violation arrives from `step`, on the statement
   // path rather than the one-shot one, and is classified the same way.
-  stmt.bind([@moondb.Text("a")])
+  stmt.bind([@moondb.Value::Text("a")])
   assert_eq(kind_of(() => stmt.execute() |> ignore), "integrity")
   assert_eq(code_of(() => stmt.execute() |> ignore), Some(2067))
   stmt.close()

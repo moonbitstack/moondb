@@ -12,6 +12,7 @@ fn render_value(v : @moondb.Value, mode : QuoteMode) -> Bytes {
     Bool(false) => b"0"
     Int(i) => string_to_bytes(i.to_string())
     Int64(i) => string_to_bytes(i.to_string())
+    Float(f) => string_to_bytes(f.to_string())
     Double(d) => string_to_bytes(d.to_string())
     Numeric(s) => string_to_bytes(s)
     Text(s) => quoted_text(s, mode)
@@ -20,6 +21,7 @@ fn render_value(v : @moondb.Value, mode : QuoteMode) -> Bytes {
     Uuid(bytes) => binary_literal(bytes)
     Blob(bytes) => binary_literal(bytes)
     Array(_) => quoted_text(v.json_text(), mode)
+    Vector(xs) => binary_literal(encode_vector_bytes(xs))
   }
 }
 

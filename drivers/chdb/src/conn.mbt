@@ -12,19 +12,14 @@
 /// The driver asks for `RowBinaryWithNamesAndTypes`, so a column value crosses the
 /// wire in its own bytes rather than as the text the server would print, and reads the
 /// count of written rows back from the `X-ClickHouse-Summary` header.
-///
-/// ```moonbit nocheck
-/// let db = @clickhouse.ClickHouseConn::connect("127.0.0.1", user="default", database="default")
-/// db.execute("CREATE TABLE hero (id Int32, name String) ENGINE = Memory", []) |> ignore
-/// db.execute("INSERT INTO hero VALUES (?, ?)", [Int(1), Text("Nova")]) |> ignore
-/// let rows = db.query("SELECT name FROM hero WHERE id = ?", [Int(1)])
-/// ```
 pub struct ClickHouseConn {
   host : String
   port : Int32
   user : String
   password : String
   database : String
+  mut query_id : String?
+  settings : Array[(String, String)]
   mut closed : Bool
   mut in_transaction : Bool
 }
@@ -39,6 +34,8 @@ pub async fn ClickHouseConn::connect(
   user~ : String = "default",
   password~ : String = "",
   database~ : String = "default",
+  query_id? : String,
+  settings~ : Array[(String, String)] = [],
 ) -> ClickHouseConn raise @moondb.DbError {
   let conn : ClickHouseConn = {
     host,
@@ -46,6 +43,8 @@ pub async fn ClickHouseConn::connect(
     user,
     password,
     database,
+    query_id,
+    settings: settings.copy(),
     closed: false,
     in_transaction: false,
   }
@@ -59,13 +58,35 @@ fn ClickHouseConn::ensure_open(
   self : ClickHouseConn,
 ) -> Unit raise @moondb.DbError {
   if self.closed {
-    raise @moondb.Closed
+    raise @moondb.DbError::Closed
   }
 }
 
 ///|
-/// The URL path one request goes to: the query parameters, then the bound values, all
-/// percent-encoded.
+/// Append `query_id` and session-level settings to the query string buffer.
+fn ClickHouseConn::append_session_params(
+  self : ClickHouseConn,
+  buf : Buffer,
+) -> Unit {
+  match self.query_id {
+    Some(id) =>
+      if id != "" {
+        put(buf, "&query_id=")
+        put(buf, url_encode(@utf8.encode(id)))
+      }
+    None => ()
+  }
+  for entry in self.settings {
+    put(buf, "&")
+    put(buf, url_encode(@utf8.encode(entry.0)))
+    put(buf, "=")
+    put(buf, url_encode(@utf8.encode(entry.1)))
+  }
+}
+
+///|
+/// The URL path one request goes to: the query parameters, optional `query_id` and
+/// session settings, then the bound values, all percent-encoded.
 fn ClickHouseConn::path(
   self : ClickHouseConn,
   format : String,
@@ -74,6 +95,7 @@ fn ClickHouseConn::path(
   let buf = Buffer()
   put(buf, "/?database=" + url_encode(@utf8.encode(self.database)))
   put(buf, "&default_format=" + format)
+  self.append_session_params(buf)
   for param in bound.params {
     put(buf, "&param_")
     put(buf, param.0)
@@ -86,14 +108,51 @@ fn ClickHouseConn::path(
 }
 
 ///|
+/// The URL path for a `RowBinary` bulk `INSERT` request.
+fn ClickHouseConn::bulk_path(self : ClickHouseConn, query : String) -> String {
+  let buf = Buffer()
+  put(buf, "/?database=" + url_encode(@utf8.encode(self.database)))
+  put(buf, "&query=" + url_encode(@utf8.encode(query)))
+  self.append_session_params(buf)
+  @utf8.decode(buf.to_bytes()) catch {
+    _ => "/"
+  }
+}
+
+///|
 /// The headers every request carries: the credentials the interface expects, and the
 /// body's content type.
-fn ClickHouseConn::headers(self : ClickHouseConn) -> Array[(String, String)] {
+fn ClickHouseConn::headers(
+  self : ClickHouseConn,
+  content_type~ : String = "text/plain; charset=UTF-8",
+) -> Array[(String, String)] {
   [
     ("X-ClickHouse-User", self.user),
     ("X-ClickHouse-Key", self.password),
-    ("Content-Type", "text/plain; charset=UTF-8"),
+    ("Content-Type", content_type),
   ]
+}
+
+///|
+/// Send an HTTP POST to this server with the connection's credentials.
+async fn ClickHouseConn::post_raw(
+  self : ClickHouseConn,
+  path : String,
+  body : Bytes,
+  content_type~ : String = "text/plain; charset=UTF-8",
+) -> Response raise @moondb.DbError {
+  self.ensure_open()
+  let response = post(
+    self.host,
+    self.port,
+    path,
+    self.headers(content_type~),
+    body,
+  )
+  if response.status >= 400 {
+    raise error_of(response)
+  }
+  response
 }
 
 ///|
@@ -107,16 +166,10 @@ pub async fn ClickHouseConn::execute(
 ) -> @moondb.ExecResult raise @moondb.DbError {
   self.ensure_open()
   let bound = bind(sql, params)
-  let response = post(
-    self.host,
-    self.port,
+  let response = self.post_raw(
     self.path("Null", bound),
-    self.headers(),
     @utf8.encode(bound.sql),
   )
-  if response.status >= 400 {
-    raise error_of(response)
-  }
   { rows_affected: written_rows(response), last_insert_id: 0L, }
 }
 
@@ -129,17 +182,22 @@ pub async fn ClickHouseConn::query(
 ) -> Array[@moondb.Row] raise @moondb.DbError {
   self.ensure_open()
   let bound = bind(sql, params)
-  let response = post(
-    self.host,
-    self.port,
+  let response = self.post_raw(
     self.path("RowBinaryWithNamesAndTypes", bound),
-    self.headers(),
     @utf8.encode(bound.sql),
   )
-  if response.status >= 400 {
-    raise error_of(response)
-  }
   decode_table(response.body)
+}
+
+///|
+/// Open a streaming `RowBinary` bulk ingest handle targeting `table` and `columns`.
+pub fn ClickHouseConn::bulk_insert(
+  self : ClickHouseConn,
+  table : String,
+  columns : Array[String],
+) -> ClickHouseBulkIngest raise @moondb.DbError {
+  self.ensure_open()
+  ClickHouseBulkIngest::new(self, table, columns)
 }
 
 ///|
@@ -171,6 +229,51 @@ fn json_field(json : String, key : String) -> String? {
     }
     None => None
   }
+}
+
+///|
+/// Set or clear the `query_id` passed on every subsequent HTTP request.
+pub fn ClickHouseConn::set_query_id(
+  self : ClickHouseConn,
+  id : String?,
+) -> Unit {
+  self.query_id = id
+}
+
+///|
+/// The current `query_id`, if any.
+pub fn ClickHouseConn::query_id(self : ClickHouseConn) -> String? {
+  self.query_id
+}
+
+///|
+/// Set a session-level ClickHouse HTTP setting sent on every subsequent request.
+pub fn ClickHouseConn::set_setting(
+  self : ClickHouseConn,
+  key : String,
+  value : String,
+) -> Unit {
+  for i in 0..<self.settings.length() {
+    if self.settings[i].0 == key {
+      self.settings[i] = (key, value)
+      return
+    }
+  }
+  self.settings.push((key, value))
+}
+
+///|
+/// Remove all session-level ClickHouse HTTP settings.
+pub fn ClickHouseConn::clear_settings(self : ClickHouseConn) -> Unit {
+  self.settings.clear()
+}
+
+///|
+/// A copy of the current session-level HTTP settings.
+pub fn ClickHouseConn::settings(
+  self : ClickHouseConn,
+) -> Array[(String, String)] {
+  self.settings.copy()
 }
 
 ///|

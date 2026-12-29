@@ -35,9 +35,10 @@ fn scripted() -> (PgConn, Peer) {
     params: Map([]),
     pid: 4242,
     secret: 99,
-    statements: Map([]),
+    statements: @moondb.StmtCache::new(capacity=64),
     described: Map([]),
     next_stmt: 0,
+    vector_oid: 0,
   }
   (conn, { out: from_server, inp: to_server, })
 }
@@ -257,9 +258,9 @@ async test "offline: an extended query binds parameters and caches the Parse" {
       peer.send(srv_command("UPDATE 1"))
       peer.send(srv_ready())
     })
-    let first = conn.execute("UPDATE t SET n = ?", [@moondb.Int(1)])
+    let first = conn.execute("UPDATE t SET n = ?", [@moondb.Value::Int(1)])
     assert_eq(first.rows_affected, 1L)
-    let second = conn.execute("UPDATE t SET n = ?", [@moondb.Int(1)])
+    let second = conn.execute("UPDATE t SET n = ?", [@moondb.Value::Int(1)])
     assert_eq(second.rows_affected, 1L)
   })
 }
@@ -286,13 +287,13 @@ async test "offline: an error carries the SQLSTATE and leaves the connection usa
       conn.execute("INSERT INTO t VALUES (1)", []) |> ignore
       None
     } catch {
-      @moondb.Server(detail) => Some(detail)
+      @moondb.DbError::Server(detail) => Some(detail)
       _ => None
     }
     match caught {
       Some(detail) => {
         assert_eq(detail.sqlstate, Some("23505"))
-        assert_eq(detail.kind, @moondb.Integrity)
+        assert_eq(detail.kind, @moondb.ErrorKind::Integrity)
         assert_eq(
           detail.message,
           "duplicate key value violates unique constraint",
@@ -356,7 +357,8 @@ async test "offline: a statement is refused while a stream is still open" {
       conn.execute("SELECT 1", []) |> ignore
       false
     } catch {
-      @moondb.QueryError(message) => message.contains("stream is still open")
+      @moondb.DbError::QueryError(message) =>
+        message.contains("stream is still open")
       _ => false
     }
     assert_eq(refused, true)
@@ -467,7 +469,7 @@ async test "offline: close sends Terminate and is idempotent" {
       conn.execute("SELECT 1", []) |> ignore
       false
     } catch {
-      @moondb.Closed => true
+      @moondb.DbError::Closed => true
       _ => false
     }
     assert_eq(refused, true)

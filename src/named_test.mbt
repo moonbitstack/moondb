@@ -56,7 +56,7 @@ test "bind refuses a missing or an unknown name" {
     q.bind(empty) |> ignore
     ""
   } catch {
-    @moondb.TypeError(m) => m
+    @moondb.DbError::TypeError(m) => m
     _ => "wrong error"
   }
   assert_eq(missing, "missing parameter :a")
@@ -68,7 +68,7 @@ test "bind refuses a missing or an unknown name" {
     q.bind(args) |> ignore
     ""
   } catch {
-    @moondb.TypeError(m) => m
+    @moondb.DbError::TypeError(m) => m
     _ => "wrong error"
   }
   assert_eq(unknown, "unexpected parameter :typo")
@@ -218,7 +218,7 @@ test "mixing question marks with names is refused" {
     @moondb.rewrite_named("SELECT ?, :a", @moondb.Dialect::Sqlite) |> ignore
     ""
   } catch {
-    @moondb.QueryError(m) => m
+    @moondb.DbError::QueryError(m) => m
     _ => "wrong error"
   }
   assert_true(err.contains("mixes"))

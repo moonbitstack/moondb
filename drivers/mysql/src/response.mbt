@@ -47,6 +47,9 @@ const MYSQL_TYPE_DECIMAL : Int32 = 0
 const MYSQL_TYPE_NEWDECIMAL : Int32 = 246
 
 ///|
+const MYSQL_TYPE_VECTOR : Int32 = 242
+
+///|
 const MYSQL_TYPE_JSON : Int32 = 245
 
 ///|
@@ -227,7 +230,7 @@ pub fn decode_text_value(
   col : ColumnDef,
 ) -> @moondb.Value raise MysqlError {
   match raw {
-    None => @moondb.Null
+    None => @moondb.Value::Null
     Some(bytes) => {
       let t = col.column_type
       let unsigned = is_unsigned(col)
@@ -239,29 +242,31 @@ pub fn decode_text_value(
         if unsigned {
           unsigned_integer(bytes)
         } else {
-          @moondb.Int(parse_int_cell(bytes))
+          @moondb.Value::Int(parse_int_cell(bytes))
         }
       } else if t == MYSQL_TYPE_LONGLONG {
         if unsigned {
           unsigned_bigint(bytes)
         } else {
-          @moondb.Int64(parse_int64_cell(bytes))
+          @moondb.Value::Int64(parse_int64_cell(bytes))
         }
       } else if t == MYSQL_TYPE_FLOAT || t == MYSQL_TYPE_DOUBLE {
-        @moondb.Double(parse_double_cell(bytes))
+        @moondb.Value::Double(parse_double_cell(bytes))
       } else if t == MYSQL_TYPE_DECIMAL || t == MYSQL_TYPE_NEWDECIMAL {
-        @moondb.Numeric(bytes_to_string(bytes))
+        @moondb.Value::Numeric(bytes_to_string(bytes))
       } else if t == MYSQL_TYPE_DATE ||
         t == MYSQL_TYPE_TIME ||
         t == MYSQL_TYPE_DATETIME ||
         t == MYSQL_TYPE_TIMESTAMP {
-        @moondb.Time(normalize_mysql_temporal(bytes_to_string(bytes)))
+        @moondb.Value::Time(normalize_mysql_temporal(bytes_to_string(bytes)))
+      } else if t == MYSQL_TYPE_VECTOR {
+        decode_vector_bytes(bytes)
       } else if t == MYSQL_TYPE_JSON {
-        @moondb.Json(bytes_to_string(bytes))
+        @moondb.Value::Json(bytes_to_string(bytes))
       } else if col.charset == COLLATION_BINARY {
-        @moondb.Blob(bytes)
+        @moondb.Value::Blob(bytes)
       } else {
-        @moondb.Text(bytes_to_string(bytes))
+        @moondb.Value::Text(bytes_to_string(bytes))
       }
     }
   }
@@ -279,19 +284,19 @@ fn is_unsigned(col : ColumnDef) -> Bool {
 /// `BIGINT UNSIGNED` above 2^63-1 has no signed 64-bit fit).
 fn unsigned_integer(raw : Bytes) -> @moondb.Value {
   let s = bytes_to_string(raw)
-  let n = @string.parse_int64(s[:]) catch { _ => return @moondb.Text(s) }
+  let n = @string.parse_int64(s[:]) catch { _ => return @moondb.Value::Text(s) }
   if n >= -2147483648L && n <= 2147483647L {
-    @moondb.Int(n.to_int())
+    @moondb.Value::Int(n.to_int())
   } else {
-    @moondb.Int64(n)
+    @moondb.Value::Int64(n)
   }
 }
 
 ///|
 fn unsigned_bigint(raw : Bytes) -> @moondb.Value {
   let s = bytes_to_string(raw)
-  let n = @string.parse_int64(s[:]) catch { _ => return @moondb.Text(s) }
-  @moondb.Int64(n)
+  let n = @string.parse_int64(s[:]) catch { _ => return @moondb.Value::Text(s) }
+  @moondb.Value::Int64(n)
 }
 
 ///|

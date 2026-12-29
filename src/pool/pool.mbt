@@ -2,60 +2,24 @@
 // SPDX-License-Identifier: Apache-2.0
 
 ///|
-/// A fixed-ceiling connection pool over any [`Driver`]. Opening a database
-/// connection is expensive — a TCP handshake and auth round trip for a networked
-/// backend — so a server hands out a small set of connections and reuses them
-/// instead of opening one per request. This is the moondb counterpart of Go's
-/// `sql.DB` connection pool and SQLAlchemy's `QueuePool`.
-///
-/// The pool is generic in the concrete driver `D` rather than holding
-/// `&Driver` trait objects, so `acquire` gives back the real driver type and a
-/// caller keeps access to backend-specific methods (SQLite's `exec_script`, a
-/// driver's prepared-statement handle). `new` takes a `make` factory that opens
-/// one fresh connection; the pool calls it only when no idle connection is
-/// available and the open count is still below `max_size`.
-///
-/// Beyond plain reuse, the pool keeps a connection healthy over its lifetime,
-/// matching the knobs both `database/sql` and SQLAlchemy's `QueuePool` expose:
-///
-/// * **pre-ping** (`pre_ping`) — before an idle connection is handed back it is
-///   probed with [`Driver::ping`]; a connection that fails the probe is closed and
-///   skipped, so a caller never receives a connection the backend has already
-///   dropped. This is SQLAlchemy's `pool_pre_ping`.
-/// * **max lifetime** (`max_lifetime_ms`) — a connection older than this is retired
-///   on acquire and replaced with a fresh one, so long-lived pools recycle
-///   connections a load balancer or the server may have aged out. This is Go's
-///   `SetConnMaxLifetime`. Age is measured with an injected `clock`, exactly as
-///   `database/sql` swaps `nowFunc` in tests; the default clock disables the check.
-/// * **acquire timeout** (`acquire_timeout_ms`) — the wait budget an exhausted
-///   acquire is allowed. See the note on synchrony below.
-///
-/// It is synchronous and single-threaded by design — moondb's base contract is
-/// sync, and MoonBit's pure backends have no shared-memory threads — so `acquire`
-/// never truly blocks: nothing else can return a connection while one call waits.
-/// A request that finds the pool exhausted therefore fails immediately rather than
-/// sleeping; `acquire_timeout_ms` is carried into that failure's message and is the
-/// budget a driver running on an async runtime honours when it layers real waiting
-/// on top. Use [`try_acquire`] for the non-raising "give me one only if free" path.
-/// The reuse, ceiling, health, and lifecycle bookkeeping all live here.
-///
-/// The counting is moonpool's `Pool`: live, idle and lent, each lent connection's
-/// birth recognised on its way back so `max_lifetime` counts from creation. So is
-/// the optional `ward` in front of the database: backoff after failed connects, a
-/// token bucket spacing reconnections, a breaker, a shedder. This type adds only
-/// what needs a driver — opening, closing, probing.
+/// Fixed-ceiling synchronous connection pool over any `@moondb.Driver`.
+/// Delegates slot accounting, lifetime tracking, and ward protection to
+/// `@moonpool`, adding opening, closing, probing, resetting, and `Observer` hooks.
 struct Pool[D] {
   make : () -> D raise @moondb.DbError
   books : @moonpool.Pool[D]
+  min_idle : Int32
   max_size : Int32
   overflow : Int32
   max_lifetime_ms : Int64
+  max_idle_time_ms : Int64
   pre_ping : Bool
   acquire_timeout_ms : Int64
   clock : () -> Int64
   roll : () -> Double
   cpu : () -> Int32
   reset : ((D) -> Unit raise @moondb.DbError)?
+  observer : &@moondb.Observer
   mut closed : Bool
 }
 
@@ -85,21 +49,45 @@ struct Pool[D] {
 ///   it the load reads as zero and the shedder never sheds.
 pub fn[D] Pool::new(
   make : () -> D raise @moondb.DbError,
-  max_size~ : Int32 = 10,
-  overflow~ : Int32 = 0,
-  max_lifetime_ms~ : Int64 = 0,
-  pre_ping~ : Bool = false,
-  acquire_timeout_ms~ : Int64 = 0,
+  config? : @moondb.PoolConfig,
+  min_idle? : Int32,
+  max_size? : Int32,
+  overflow? : Int32,
+  max_lifetime_ms? : Int64,
+  max_idle_time_ms? : Int64,
+  pre_ping? : Bool,
+  acquire_timeout_ms? : Int64,
   clock~ : () -> Int64 = fn() { 0L },
   ward~ : @moonpool.Ward = @moonpool.ward,
   reset? : (D) -> Unit raise @moondb.DbError,
+  observer? : &@moondb.Observer,
   rand? : () -> Double,
   cpu? : () -> Int32,
 ) -> Pool[D] raise @moondb.DbError {
+  let cfg = @moondb.PoolConfig::resolve(
+    config?,
+    min_idle?,
+    max_size?,
+    overflow?,
+    max_lifetime_ms?,
+    max_idle_time_ms?,
+    pre_ping?,
+    acquire_timeout_ms?,
+  )
+  let max_size = cfg.max_size
+  let overflow = cfg.overflow
+  let min_idle = cfg.min_idle
+  let max_lifetime_ms = cfg.max_lifetime_ms
+  let max_idle_time_ms = cfg.max_idle_time_ms
+  let pre_ping = cfg.pre_ping
+  let acquire_timeout_ms = cfg.acquire_timeout_ms
   if max_size <= 0 {
     raise QueryError(
       "pool max_size must be positive, got " + max_size.to_string(),
     )
+  }
+  if min_idle < 0 || min_idle > max_size {
+    raise QueryError("pool min_idle must be in 0..=max_size")
   }
   if overflow < 0 {
     raise QueryError("pool overflow must not be negative")
@@ -107,14 +95,18 @@ pub fn[D] Pool::new(
   if max_lifetime_ms < 0L {
     raise QueryError("pool max_lifetime_ms must not be negative")
   }
-  // No cap on idle connections and no idle timeout: this pool keeps every
-  // connection it opened until it ages out, fails a probe, or the pool closes.
-  // `overflow` raises the live ceiling above `max_size`; `release` retires a
-  // connection back down to the steady-state ceiling rather than idling it.
+  if max_idle_time_ms < 0L {
+    raise QueryError("pool max_idle_time_ms must not be negative")
+  }
+  let keep = if max_idle_time_ms > 0L {
+    @moondate.Span::new(millis=max_idle_time_ms)
+  } else {
+    @moonpool.forever
+  }
   let limits = @moonpool.Limits::new(
     size=max_size + overflow,
     idle=0,
-    keep=@moonpool.forever,
+    keep~,
     life=@moondate.Span::new(millis=max_lifetime_ms),
   )
   let roll = match rand {
@@ -124,18 +116,25 @@ pub fn[D] Pool::new(
       () => src.double()
     }
   }
+  let obs : &@moondb.Observer = match observer {
+    Some(o) => o
+    None => @moondb.NoopObserver::new()
+  }
   {
     make,
     books: @moonpool.Pool::new(limits~, ward~),
+    min_idle,
     max_size,
     overflow,
     max_lifetime_ms,
+    max_idle_time_ms,
     pre_ping,
     acquire_timeout_ms,
     clock,
     roll,
     cpu: cpu.unwrap_or(fn() { 0 }),
     reset,
+    observer: obs,
     closed: false,
   }
 }
@@ -165,6 +164,18 @@ pub fn[D] Pool::open_count(self : Pool[D]) -> Int32 {
 /// The pool's ceiling on simultaneously open connections.
 pub fn[D] Pool::max_size(self : Pool[D]) -> Int32 {
   self.max_size
+}
+
+///|
+/// Minimum idle target configured for the pool.
+pub fn[D] Pool::min_idle(self : Pool[D]) -> Int32 {
+  self.min_idle
+}
+
+///|
+/// Maximum idle duration in milliseconds (`0` = unlimited).
+pub fn[D] Pool::max_idle_time_ms(self : Pool[D]) -> Int64 {
+  self.max_idle_time_ms
 }
 
 ///|
@@ -283,6 +294,7 @@ fn[D : @moondb.Driver] Pool::next(
           conn.close()
           self.books.drop(conn)
         } else {
+          self.observer.on_acquire(0L, true)
           return Ok(conn)
         }
       Stale(conn) => conn.close()
@@ -292,6 +304,7 @@ fn[D : @moondb.Driver] Pool::next(
         errdefer self.books.unmade(self.now(), roll=(self.roll)())
         let conn = (self.make)()
         self.books.made(conn, self.now())
+        self.observer.on_acquire(0L, false)
         return Ok(conn)
       }
       Wait => return Err(Full)

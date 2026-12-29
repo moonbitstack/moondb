@@ -146,6 +146,23 @@ pub impl[T : @moondb.Driver] @moondb.AsyncDriver for Blocking[T] with fn dialect
 }
 
 ///|
+/// The wrapped driver's open `DialectSpec`.
+pub impl[T : @moondb.Driver] @moondb.AsyncDriver for Blocking[T] with fn spec(
+  self,
+) -> @moondb.DialectSpec {
+  self.driver.spec()
+}
+
+///|
+/// Begin a transaction with options on the wrapped driver.
+pub impl[T : @moondb.Driver] @moondb.AsyncDriver for Blocking[T] with fn begin_with(
+  self,
+  opts,
+) -> Unit raise @moondb.DbError {
+  self.driver.begin_with(opts)
+}
+
+///|
 /// The wrapped driver's capability report, which is what a query layer should plan
 /// against — a bridge that reported the SQLite preset would hide `COPY` and a server
 /// cursor from the layer above it.
@@ -161,11 +178,13 @@ pub extend Blocking with @moondb.AsyncDriver::{
   query,
   query_stream,
   begin,
+  begin_with,
   commit,
   rollback,
   close,
   ping,
   prepare,
   dialect,
+  spec,
   capabilities,
 }

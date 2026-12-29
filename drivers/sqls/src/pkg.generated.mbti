@@ -3,58 +3,85 @@ package "moonbitstack/moonsqls"
 
 import {
   "moonbitlang/async/socket",
-  "moonbitstack/moondb",
+  "moonbitstack/moondb/spec",
   "moonbitstack/moontls/tls",
 }
 
 // Values
+pub fn isolation_sql(@spec.IsolationLevel) -> String
+
 pub fn permissive_tls() -> @tls.Client
+
+pub fn rollback_savepoint_sql(String) -> String
+
+pub fn savepoint_sql(String) -> String
 
 pub fn strict_tls() -> @tls.Client
 
 // Errors
 
 // Types and methods
+pub struct SqlServerBulkIngest {
+  conn : SqlServerConn
+  table : String
+  columns : Array[String]
+  batch_size : Int32
+  mut buffer : Array[Array[@spec.Value]]
+  mut total : Int64
+  mut closed : Bool
+}
+pub async fn SqlServerBulkIngest::abort(Self) -> Unit
+pub async fn SqlServerBulkIngest::finish(Self) -> @spec.ExecResult raise @spec.DbError
+pub async fn SqlServerBulkIngest::write_batch(Self, ArrayView[Array[@spec.Value]]) -> Unit raise @spec.DbError
+pub async fn SqlServerBulkIngest::write_columns(Self, Array[String], ArrayView[Array[@spec.Value]]) -> Unit raise @spec.DbError
+pub async fn SqlServerBulkIngest::write_row(Self, Array[@spec.Value]) -> Unit raise @spec.DbError
+pub impl @spec.AsyncBulkIngest for SqlServerBulkIngest
+
 pub struct SqlServerConn {
   wire : TdsWire
   mut closed : Bool
   database : String
   mut txn : Bytes
 }
-pub async fn SqlServerConn::begin(Self) -> Unit raise @moondb.DbError
-pub async fn SqlServerConn::bulk_copy(Self, String, Array[String], Array[Array[@moondb.Value]]) -> Int64 raise @moondb.DbError
-pub fn SqlServerConn::capabilities(Self) -> @moondb.Capabilities
+pub async fn SqlServerConn::begin(Self) -> Unit raise @spec.DbError
+pub async fn SqlServerConn::begin_with(Self, @spec.TxOptions) -> Unit raise @spec.DbError
+pub async fn SqlServerConn::bulk_copy(Self, String, Array[String], Array[Array[@spec.Value]]) -> Int64 raise @spec.DbError
+pub fn SqlServerConn::bulk_ingest(Self, String, Array[String], batch_size? : Int32) -> SqlServerBulkIngest raise @spec.DbError
+pub fn SqlServerConn::capabilities(Self) -> @spec.Capabilities
 pub async fn SqlServerConn::close(Self) -> Unit
-pub async fn SqlServerConn::commit(Self) -> Unit raise @moondb.DbError
-pub async fn SqlServerConn::connect(String, Int32, String, String, String, encrypt? : Bool, strict? : Bool, tls? : @tls.Client) -> Self raise @moondb.DbError
+pub async fn SqlServerConn::commit(Self) -> Unit raise @spec.DbError
+pub async fn SqlServerConn::connect(String, Int32, String, String, String, encrypt? : Bool, strict? : Bool, tls? : @tls.Client) -> Self raise @spec.DbError
 pub fn SqlServerConn::database(Self) -> String
-pub fn SqlServerConn::dialect(Self) -> @moondb.Dialect
-pub async fn SqlServerConn::execute(Self, String, Array[@moondb.Value]) -> @moondb.ExecResult raise @moondb.DbError
+pub fn SqlServerConn::dialect(Self) -> @spec.Dialect
+pub async fn SqlServerConn::execute(Self, String, Array[@spec.Value]) -> @spec.ExecResult raise @spec.DbError
 pub async fn SqlServerConn::ping(Self) -> Bool
-pub async fn SqlServerConn::prepare(Self, String) -> &@moondb.AsyncStmt raise @moondb.DbError
-pub async fn SqlServerConn::query(Self, String, Array[@moondb.Value]) -> Array[@moondb.Row] raise @moondb.DbError
-pub async fn SqlServerConn::query_stream(Self, String, Array[@moondb.Value]) -> &@moondb.AsyncCursor raise @moondb.DbError
-pub async fn SqlServerConn::rollback(Self) -> Unit raise @moondb.DbError
-pub impl @moondb.AsyncDriver for SqlServerConn
+pub async fn SqlServerConn::prepare(Self, String) -> &@spec.AsyncStmt raise @spec.DbError
+pub async fn SqlServerConn::query(Self, String, Array[@spec.Value]) -> Array[@spec.Row] raise @spec.DbError
+pub async fn SqlServerConn::query_stream(Self, String, Array[@spec.Value]) -> &@spec.AsyncCursor raise @spec.DbError
+pub async fn SqlServerConn::rollback(Self) -> Unit raise @spec.DbError
+pub async fn SqlServerConn::rollback_to(Self, String) -> Unit raise @spec.DbError
+pub async fn SqlServerConn::savepoint(Self, String) -> Unit raise @spec.DbError
+pub fn SqlServerConn::spec(Self) -> @spec.DialectSpec
+pub impl @spec.AsyncDriver for SqlServerConn
 
 pub struct SqlServerStmt {
   conn : SqlServerConn
   sql : String
-  mut params : Array[@moondb.Value]
+  mut params : Array[@spec.Value]
   mut handle : Int32
   mut declaration : String
   mut closed : Bool
 }
-pub async fn SqlServerStmt::bind(Self, Array[@moondb.Value]) -> Unit raise @moondb.DbError
-pub async fn SqlServerStmt::bind_named(Self, Map[String, @moondb.Value]) -> Unit raise @moondb.DbError
+pub async fn SqlServerStmt::bind(Self, Array[@spec.Value]) -> Unit raise @spec.DbError
+pub async fn SqlServerStmt::bind_named(Self, Map[String, @spec.Value]) -> Unit raise @spec.DbError
 pub async fn SqlServerStmt::close(Self) -> Unit
-pub async fn SqlServerStmt::execute(Self) -> @moondb.ExecResult raise @moondb.DbError
+pub async fn SqlServerStmt::execute(Self) -> @spec.ExecResult raise @spec.DbError
 pub fn SqlServerStmt::new(SqlServerConn, String) -> Self
 pub fn SqlServerStmt::params(Self) -> Array[String]
-pub async fn SqlServerStmt::query(Self) -> Array[@moondb.Row] raise @moondb.DbError
-pub async fn SqlServerStmt::query_stream(Self) -> &@moondb.AsyncCursor raise @moondb.DbError
+pub async fn SqlServerStmt::query(Self) -> Array[@spec.Row] raise @spec.DbError
+pub async fn SqlServerStmt::query_stream(Self) -> &@spec.AsyncCursor raise @spec.DbError
 pub fn SqlServerStmt::sql(Self) -> String
-pub impl @moondb.AsyncStmt for SqlServerStmt
+pub impl @spec.AsyncStmt for SqlServerStmt
 
 pub struct TdsWire {
   sock : @socket.Tcp

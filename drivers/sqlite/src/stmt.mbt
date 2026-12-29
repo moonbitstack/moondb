@@ -27,7 +27,7 @@ pub fn SqliteDriver::prepare_stmt(
   sql : String,
 ) -> SqliteStmt raise @moondb.DbError {
   self.ensure_open()
-  let named = @moondb.rewrite_named(sql, @moondb.Dialect::Sqlite)
+  let named = @moondb.rewrite_named_spec(sql, @moondb.sqlite_spec)
   let st = ffi_prepare(self.handle, @utf8.encode(named.sql))
   if st == 0L {
     raise_sqlite(self.handle)
@@ -38,7 +38,7 @@ pub fn SqliteDriver::prepare_stmt(
 ///|
 fn SqliteStmt::ensure_open(self : SqliteStmt) -> Unit raise @moondb.DbError {
   if self.closed {
-    raise @moondb.Closed
+    raise @moondb.DbError::Closed
   }
 }
 
@@ -124,6 +124,18 @@ impl @moondb.Stmt for SqliteStmt with fn params(self) {
 }
 
 ///|
+pub extend SqliteStmt with @moondb.Stmt::{
+  bind,
+  bind_named,
+  execute,
+  query,
+  query_stream,
+  close,
+  sql,
+  params,
+}
+
+///|
 /// A cursor over a [`SqliteStmt`]'s result. Unlike the one-shot
 /// [`SqliteCursor`](sqlite.mbt), exhausting or closing it *resets* the statement
 /// instead of finalising it, so the handle stays reusable.
@@ -161,3 +173,88 @@ impl @moondb.Cursor for SqliteStmtCursor with fn close(self) {
 
 ///|
 pub extend SqliteStmtCursor with @moondb.Cursor::{close, next}
+
+///|
+/// Fetch a prepared statement from the bounded LRU cache, compiling on miss.
+/// When an older entry is evicted, its `sqlite3_stmt*` is finalised immediately.
+fn SqliteDriver::cached_stmt(
+  self : SqliteDriver,
+  sql : String,
+) -> SqliteStmt raise @moondb.DbError {
+  self.ensure_open()
+  match self.stmt_cache.get(sql) {
+    Some(stmt) => stmt
+    None => {
+      let stmt = self.prepare_stmt(sql)
+      match self.stmt_cache.put(sql, stmt) {
+        Some(evicted) => evicted.close()
+        None => ()
+      }
+      stmt
+    }
+  }
+}
+
+///|
+/// Execute a DML statement using the connection's bounded LRU statement cache.
+pub fn SqliteDriver::exec_cached(
+  self : SqliteDriver,
+  sql : String,
+  params : Array[@moondb.Value],
+) -> @moondb.ExecResult raise @moondb.DbError {
+  let stmt = self.cached_stmt(sql)
+  stmt.bind(params)
+  stmt.execute()
+}
+
+///|
+/// Run a query using the connection's bounded LRU statement cache.
+pub fn SqliteDriver::query_cached(
+  self : SqliteDriver,
+  sql : String,
+  params : Array[@moondb.Value],
+) -> Array[@moondb.Row] raise @moondb.DbError {
+  let stmt = self.cached_stmt(sql)
+  stmt.bind(params)
+  stmt.query()
+}
+
+///|
+/// Finalise and remove all cached prepared statements.
+pub fn SqliteDriver::clear_stmt_cache(self : SqliteDriver) -> Unit {
+  for stmt in self.stmt_cache.clear() {
+    stmt.close()
+  }
+}
+
+///|
+pub fn SqliteDriver::stmt_cache_len(self : SqliteDriver) -> Int32 {
+  self.stmt_cache.len()
+}
+
+///|
+pub fn SqliteDriver::stmt_cache_hits(self : SqliteDriver) -> Int64 {
+  self.stmt_cache.hits()
+}
+
+///|
+pub fn SqliteDriver::stmt_cache_misses(self : SqliteDriver) -> Int64 {
+  self.stmt_cache.misses()
+}
+
+///|
+pub fn SqliteDriver::stmt_cache_evictions(self : SqliteDriver) -> Int64 {
+  self.stmt_cache.evictions()
+}
+
+///|
+/// Apply a [`SqliteConfig`] preset (WAL, `busy_timeout`, `foreign_keys`, etc.).
+pub fn SqliteDriver::apply_config(
+  self : SqliteDriver,
+  cfg : SqliteConfig,
+) -> Unit raise @moondb.DbError {
+  let script = cfg.to_script()
+  if !script.is_empty() {
+    self.exec_script(script)
+  }
+}

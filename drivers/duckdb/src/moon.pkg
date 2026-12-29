@@ -29,8 +29,8 @@ options(
   targets: {
     "native.mbt": [ "native" ],
     "js.mbt": [ "js" ],
-    "opennative.mbt": [ "native" ],
-    "openjs.mbt": [ "js" ],
+    "ffi.mbt": [ "native" ],
+    "web.mbt": [ "js" ],
     "conformance_test.mbt": [ "native" ],
     "duckdb_test.mbt": [ "native" ],
     "wasm_test.mbt": [ "js" ],

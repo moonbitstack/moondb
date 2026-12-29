@@ -1,0 +1,276 @@
+// Generated file, DON'T EDIT IT
+package "moonbitstack/moondb/exec"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitstack/mooncsv",
+  "moonbitstack/moondb/spec",
+  "moonbitstack/moonknob",
+}
+
+// Values
+pub fn append_sql_comment(String, Array[(String, String)]) -> String
+
+pub fn copy_decode_rows(StringView, columns? : Array[String], options? : CopyOptions) -> Array[@spec.Row] raise @spec.DbError
+
+pub fn copy_encode_rows(Array[String], ArrayView[@spec.Row], options? : CopyOptions) -> String raise @spec.DbError
+
+pub fn open(String) -> &@spec.Driver raise @spec.DbError
+
+pub async fn open_async(String) -> &@spec.AsyncDriver raise @spec.DbError
+
+pub fn register_async_driver(String, async (String) -> &@spec.AsyncDriver raise @spec.DbError) -> Unit
+
+pub fn register_driver(String, (String) -> &@spec.Driver raise @spec.DbError) -> Unit
+
+pub fn rewrite_named(String, @spec.Dialect) -> Named raise @spec.DbError
+
+pub fn rewrite_named_spec(String, @spec.DialectSpec) -> Named raise @spec.DbError
+
+pub fn sanitize_comment_value(String) -> String
+
+// Errors
+
+// Types and methods
+pub struct AsyncExecutor[T] {
+  inner : T
+}
+pub fn[T : @spec.AsyncDriver] AsyncExecutor::capabilities(Self[T]) -> @spec.Capabilities
+pub fn[T : @spec.AsyncDriver] AsyncExecutor::dialect(Self[T]) -> @spec.Dialect
+pub fn[T] AsyncExecutor::driver(Self[T]) -> T
+pub async fn[T : @spec.AsyncDriver] AsyncExecutor::execute(Self[T], String, Array[@spec.Value]) -> @spec.ExecResult raise @spec.DbError
+pub fn[T] AsyncExecutor::new(T) -> Self[T]
+pub async fn[T : @spec.AsyncDriver] AsyncExecutor::query(Self[T], String, Array[@spec.Value]) -> Array[@spec.Row] raise @spec.DbError
+pub async fn[T : @spec.AsyncDriver] AsyncExecutor::query_stream(Self[T], String, Array[@spec.Value]) -> &@spec.AsyncCursor raise @spec.DbError
+pub fn[T : @spec.AsyncDriver] AsyncExecutor::spec(Self[T]) -> @spec.DialectSpec
+pub impl[T : @spec.AsyncDriver] AsyncQueryExecutor for AsyncExecutor[T]
+
+pub struct AsyncSavepoint[T] {
+  driver : T
+  name : String
+  spec : @spec.DialectSpec
+  mut active : Bool
+}
+pub async fn[T : @spec.AsyncDriver] AsyncSavepoint::begin(T, String) -> Self[T] raise @spec.DbError
+pub fn[T] AsyncSavepoint::name(Self[T]) -> String
+pub async fn[T : @spec.AsyncDriver] AsyncSavepoint::release(Self[T]) -> Unit raise @spec.DbError
+pub async fn[T : @spec.AsyncDriver] AsyncSavepoint::rollback(Self[T]) -> Unit raise @spec.DbError
+
+pub struct AsyncTxn[T] {
+  driver : T
+  mut depth : Int32
+}
+pub fn[T] AsyncTxn::depth(Self[T]) -> Int32
+pub fn[T] AsyncTxn::driver(Self[T]) -> T
+pub fn[T] AsyncTxn::is_open(Self[T]) -> Bool
+pub fn[T] AsyncTxn::new(T) -> Self[T]
+pub async fn[T : @spec.AsyncDriver] AsyncTxn::run(Self[T], async (Self[T]) -> Unit raise @spec.DbError) -> Unit raise @spec.DbError
+pub async fn[T : @spec.AsyncDriver] AsyncTxn::run_with(Self[T], @spec.TxOptions, async (Self[T]) -> Unit raise @spec.DbError) -> Unit raise @spec.DbError
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ConnLimits {
+  stmt_cache_capacity : Int32
+  query_timeout_ms : Int64
+  max_row_bytes : Int32
+}
+pub fn ConnLimits::default() -> Self
+pub fn ConnLimits::equal(Self, Self) -> Bool
+pub fn ConnLimits::not_equal(Self, Self) -> Bool
+#callsite(autofill(loc))
+pub fn ConnLimits::resolve(config? : Self, stmt_cache_capacity? : Int32, query_timeout_ms? : Int64, max_row_bytes? : Int32, wins? : @moonknob.Wins, clash? : @moonknob.OnClash[Self], loc~ : SourceLoc) -> Self
+pub fn ConnLimits::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CopyFormat {
+  Csv
+  Tsv
+}
+pub fn CopyFormat::equal(Self, Self) -> Bool
+pub fn CopyFormat::not_equal(Self, Self) -> Bool
+pub fn CopyFormat::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CopyOptions {
+  format : CopyFormat
+  header : Bool
+  null_marker : String
+  quote : Byte
+  delimiter : Byte?
+  max_row_bytes : Int32
+}
+pub fn CopyOptions::csv(header? : Bool, null_marker? : String, max_row_bytes? : Int32) -> Self
+pub fn CopyOptions::equal(Self, Self) -> Bool
+pub fn CopyOptions::not_equal(Self, Self) -> Bool
+pub fn CopyOptions::to_dialect(Self) -> @mooncsv.Dialect raise @spec.DbError
+pub fn CopyOptions::to_repr(Self) -> @debug.Repr
+pub fn CopyOptions::tsv(header? : Bool, null_marker? : String, max_row_bytes? : Int32) -> Self
+
+type CopyStreamDecoder
+pub fn CopyStreamDecoder::columns(Self) -> Array[String]
+pub fn CopyStreamDecoder::finish(Self) -> Array[@spec.Row] raise @spec.DbError
+pub fn CopyStreamDecoder::new(columns? : Array[String], options? : CopyOptions) -> Self raise @spec.DbError
+pub fn CopyStreamDecoder::push(Self, BytesView) -> Array[@spec.Row] raise @spec.DbError
+
+type DriverRegistry
+pub fn DriverRegistry::async_schemes(Self) -> Array[String]
+pub fn DriverRegistry::has_async(Self, String) -> Bool
+pub fn DriverRegistry::has_sync(Self, String) -> Bool
+pub fn DriverRegistry::new() -> Self
+pub async fn DriverRegistry::open_async(Self, String) -> &@spec.AsyncDriver raise @spec.DbError
+pub fn DriverRegistry::open_sync(Self, String) -> &@spec.Driver raise @spec.DbError
+pub fn DriverRegistry::register_async(Self, String, async (String) -> &@spec.AsyncDriver raise @spec.DbError) -> Unit
+pub fn DriverRegistry::register_sync(Self, String, (String) -> &@spec.Driver raise @spec.DbError) -> Unit
+pub fn DriverRegistry::sync_schemes(Self) -> Array[String]
+
+pub struct Executor[T] {
+  inner : T
+}
+pub fn[T : @spec.Driver] Executor::capabilities(Self[T]) -> @spec.Capabilities
+pub fn[T : @spec.Driver] Executor::dialect(Self[T]) -> @spec.Dialect
+pub fn[T] Executor::driver(Self[T]) -> T
+pub fn[T : @spec.Driver] Executor::execute(Self[T], String, Array[@spec.Value]) -> @spec.ExecResult raise @spec.DbError
+pub fn[T] Executor::new(T) -> Self[T]
+pub fn[T : @spec.Driver] Executor::query(Self[T], String, Array[@spec.Value]) -> Array[@spec.Row] raise @spec.DbError
+pub fn[T : @spec.Driver] Executor::query_stream(Self[T], String, Array[@spec.Value]) -> &@spec.Cursor raise @spec.DbError
+pub fn[T : @spec.Driver] Executor::spec(Self[T]) -> @spec.DialectSpec
+pub impl[T : @spec.Driver] QueryExecutor for Executor[T]
+
+pub struct MockBulkIngest {
+  driver : MockDriver
+  staged : Array[Array[@spec.Value]]
+  mut closed : Bool
+}
+pub fn MockBulkIngest::abort(Self) -> Unit
+pub fn MockBulkIngest::finish(Self) -> @spec.ExecResult raise @spec.DbError
+pub fn MockBulkIngest::new(MockDriver) -> Self
+pub fn MockBulkIngest::write_batch(Self, ArrayView[Array[@spec.Value]]) -> Unit raise @spec.DbError
+pub fn MockBulkIngest::write_columns(Self, Array[String], ArrayView[Array[@spec.Value]]) -> Unit raise @spec.DbError
+pub fn MockBulkIngest::write_row(Self, Array[@spec.Value]) -> Unit raise @spec.DbError
+pub impl @spec.BulkIngest for MockBulkIngest
+
+pub struct MockDriver {
+  mut rows : Array[@spec.Row]
+  mut next_id : Int64
+  savepoints : Array[Int32]
+  named_savepoints : Array[(String, Int32)]
+  mut closed : Bool
+  custom_spec : @spec.DialectSpec?
+}
+pub fn MockDriver::begin(Self) -> Unit raise @spec.DbError
+pub fn MockDriver::begin_with(Self, @spec.TxOptions) -> Unit raise @spec.DbError
+pub fn MockDriver::bulk_ingest(Self) -> MockBulkIngest
+pub fn MockDriver::capabilities(Self) -> @spec.Capabilities
+pub fn MockDriver::close(Self) -> Unit
+pub fn MockDriver::commit(Self) -> Unit raise @spec.DbError
+pub fn MockDriver::dialect(Self) -> @spec.Dialect
+pub fn MockDriver::execute(Self, String, Array[@spec.Value]) -> @spec.ExecResult raise @spec.DbError
+pub fn MockDriver::in_transaction(Self) -> Bool
+pub fn MockDriver::is_closed(Self) -> Bool
+pub fn MockDriver::new(spec? : @spec.DialectSpec) -> Self
+pub fn MockDriver::ping(Self) -> Bool
+pub fn MockDriver::prepare(Self, String) -> &@spec.Stmt raise @spec.DbError
+pub fn MockDriver::query(Self, String, Array[@spec.Value]) -> Array[@spec.Row] raise @spec.DbError
+pub fn MockDriver::query_stream(Self, String, Array[@spec.Value]) -> &@spec.Cursor raise @spec.DbError
+pub fn MockDriver::rollback(Self) -> Unit raise @spec.DbError
+pub fn MockDriver::row_count(Self) -> Int32
+pub fn MockDriver::spec(Self) -> @spec.DialectSpec
+pub impl @spec.Driver for MockDriver
+
+pub(all) struct Named {
+  sql : String
+  slots : Array[String]
+}
+pub fn Named::arity(Self) -> Int32
+pub fn Named::bind(Self, Map[String, @spec.Value]) -> Array[@spec.Value] raise @spec.DbError
+pub fn Named::is_named(Self) -> Bool
+pub fn Named::names(Self) -> Array[String]
+
+pub struct NoopObserver {
+}
+pub fn NoopObserver::new() -> Self
+pub impl Observer for NoopObserver
+
+#derive(Eq, @debug.Debug)
+pub(all) struct PoolConfig {
+  min_idle : Int32
+  max_size : Int32
+  overflow : Int32
+  max_lifetime_ms : Int64
+  max_idle_time_ms : Int64
+  acquire_timeout_ms : Int64
+  pre_ping : Bool
+  limits : ConnLimits
+}
+pub fn PoolConfig::default() -> Self
+pub fn PoolConfig::equal(Self, Self) -> Bool
+pub fn PoolConfig::not_equal(Self, Self) -> Bool
+#callsite(autofill(loc))
+pub fn PoolConfig::resolve(config? : Self, min_idle? : Int32, max_size? : Int32, overflow? : Int32, max_lifetime_ms? : Int64, max_idle_time_ms? : Int64, acquire_timeout_ms? : Int64, pre_ping? : Bool, stmt_cache_capacity? : Int32, query_timeout_ms? : Int64, max_row_bytes? : Int32, wins? : @moonknob.Wins, clash? : @moonknob.OnClash[Self], loc~ : SourceLoc) -> Self
+pub fn PoolConfig::to_repr(Self) -> @debug.Repr
+
+pub struct Savepoint[T] {
+  driver : T
+  name : String
+  spec : @spec.DialectSpec
+  mut active : Bool
+}
+pub fn[T : @spec.Driver] Savepoint::begin(T, String) -> Self[T] raise @spec.DbError
+pub fn[T] Savepoint::name(Self[T]) -> String
+pub fn[T : @spec.Driver] Savepoint::release(Self[T]) -> Unit raise @spec.DbError
+pub fn[T : @spec.Driver] Savepoint::rollback(Self[T]) -> Unit raise @spec.DbError
+
+type StmtCache[V]
+pub fn[V] StmtCache::capacity(Self[V]) -> Int32
+pub fn[V] StmtCache::clear(Self[V]) -> Array[V]
+pub fn[V] StmtCache::evictions(Self[V]) -> Int64
+pub fn[V] StmtCache::get(Self[V], String) -> V?
+pub fn[V] StmtCache::hit_rate(Self[V]) -> Double
+pub fn[V] StmtCache::hits(Self[V]) -> Int64
+pub fn[V] StmtCache::invalidate(Self[V], String) -> V?
+pub fn[V] StmtCache::is_empty(Self[V]) -> Bool
+pub fn[V] StmtCache::len(Self[V]) -> Int32
+pub fn[V] StmtCache::misses(Self[V]) -> Int64
+pub fn[V] StmtCache::new(capacity? : Int32) -> Self[V]
+pub fn[V] StmtCache::put(Self[V], String, V) -> V?
+
+pub struct Txn[T] {
+  driver : T
+  mut depth : Int32
+}
+pub fn[T] Txn::depth(Self[T]) -> Int32
+pub fn[T] Txn::driver(Self[T]) -> T
+pub fn[T] Txn::is_open(Self[T]) -> Bool
+pub fn[T] Txn::new(T) -> Self[T]
+pub fn[T : @spec.Driver] Txn::run(Self[T], (Self[T]) -> Unit raise @spec.DbError) -> Unit raise @spec.DbError
+pub fn[T : @spec.Driver] Txn::run_with(Self[T], @spec.TxOptions, (Self[T]) -> Unit raise @spec.DbError) -> Unit raise @spec.DbError
+
+// Type aliases
+
+// Traits
+pub(open) trait AsyncQueryExecutor {
+  async fn execute(Self, String, Array[@spec.Value]) -> @spec.ExecResult raise @spec.DbError
+  async fn query(Self, String, Array[@spec.Value]) -> Array[@spec.Row] raise @spec.DbError
+  async fn query_stream(Self, String, Array[@spec.Value]) -> &@spec.AsyncCursor raise @spec.DbError
+  fn dialect(Self) -> @spec.Dialect
+  fn spec(Self) -> @spec.DialectSpec = _
+  fn capabilities(Self) -> @spec.Capabilities
+}
+
+pub(open) trait Observer {
+  fn on_connect(Self, String) -> Unit = _
+  fn on_acquire(Self, Int64, Bool) -> Unit = _
+  fn on_query_start(Self, String, Int32) -> Unit = _
+  fn on_query_end(Self, String, Int64, @spec.DbError?) -> Unit = _
+  fn on_tx_begin(Self, @spec.TxOptions) -> Unit = _
+  fn on_tx_commit(Self) -> Unit = _
+  fn on_tx_rollback(Self) -> Unit = _
+}
+
+pub(open) trait QueryExecutor {
+  fn execute(Self, String, Array[@spec.Value]) -> @spec.ExecResult raise @spec.DbError
+  fn query(Self, String, Array[@spec.Value]) -> Array[@spec.Row] raise @spec.DbError
+  fn query_stream(Self, String, Array[@spec.Value]) -> &@spec.Cursor raise @spec.DbError
+  fn dialect(Self) -> @spec.Dialect
+  fn spec(Self) -> @spec.DialectSpec = _
+  fn capabilities(Self) -> @spec.Capabilities
+}

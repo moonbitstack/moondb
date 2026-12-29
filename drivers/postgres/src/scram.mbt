@@ -81,7 +81,7 @@ pub fn scram_client_final(
     }
   }
   guard client_nonce != "" && nonce.has_prefix(client_nonce) else {
-    raise @moondb.QueryError(
+    raise @moondb.DbError::QueryError(
       "SCRAM: server nonce does not extend the client nonce",
     )
   }

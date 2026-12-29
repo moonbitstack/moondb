@@ -1,31 +1,13 @@
 // Copyright 2026 Leo Cheng
 // SPDX-License-Identifier: Apache-2.0
 
-// DuckDB's WebAssembly build behind the same calls as the C stub in `duckdb/stub.c`.
-//
-// The engine is `@duckdb/duckdb-wasm`, DuckDB compiled to WebAssembly by the project
-// itself. Its "blocking" Node build runs the engine on a worker thread and returns from
-// every call with the answer already in hand, so once the module is instantiated this file
-// is as synchronous as the C API: `driver.mbt`, `stmt.mbt` and `rows.mbt` are compiled for
-// both targets untouched, and only instantiating is a promise.
-//
-// The bindings hand back Apache Arrow tables instead of a C result handle. A result here is
-// an id into a table of tables, and the `cell_*` calls read a vector — the same
-// (result, column, row) addressing the C API offers.
-//
-// Arrow also decides a cell's kind, and its vectors are typed more finely than moondb's
-// `Value`: a DECIMAL arrives as an unscaled integer, a DATE as a date, a TIMESTAMP as
-// milliseconds, a LIST as a vector. Those are read back as text, which is what the native
-// backend returns for the same column through `duckdb_value_varchar`; the integers, floats,
-// booleans, strings and blobs map straight across.
+// DuckDB WebAssembly backend matching the C stub ABI in `duckdb/stub.c`.
 
 ///|
-/// The loaded engine and the result registry. Opaque: it never leaves this file.
 #external
 priv type JsDuckdb
 
 ///|
-/// Build the toolkit and hang it where the calls below look for it. Idempotent.
 extern "js" fn js_install() -> JsDuckdb =
   #| () => (globalThis.__moondb_duckdb ??= (() => {
   #|   const path = require('node:path')
@@ -40,10 +22,6 @@ extern "js" fn js_install() -> JsDuckdb =
   #|   const results = new Map()
   #|   const prepareds = new Map()
   #|
-  #|   /* Where the engine is. `MOONDUCKDB_ENGINE` names the `dist` directory, the package
-  #|      directory, or the directory holding `node_modules`; otherwise the module's own
-  #|      `engine/` is searched for from the working directory upwards, because a bundle a
-  #|      test runs from lives under `_build`. */
   #|   const has_dist = (dir) => !!dir && fs.existsSync(path.join(dir, 'duckdb-node-blocking.cjs'))
   #|   const from_any = (dir) => {
   #|     if (!dir) return null
@@ -66,7 +44,7 @@ extern "js" fn js_install() -> JsDuckdb =
   #|       dir = parent
   #|     }
   #|     throw new Error(
-  #|       'moonduckdb: no DuckDB wasm build found. Run scripts/fetch_engine.sh, or set ' +
+  #|       'moonduckdb: no DuckDB wasm build found. Run scripts/fetch_wasm_engine.sh, or set ' +
   #|       'MOONDUCKDB_ENGINE to the directory holding duckdb-node-blocking.cjs.',
   #|     )
   #|   }
@@ -87,7 +65,6 @@ extern "js" fn js_install() -> JsDuckdb =
   #|     return booted
   #|   }
   #|
-  #|   /* The rows an INSERT, UPDATE or DELETE reports: one column named `Count`, one row. */
   #|   const count_of = (table) => {
   #|     if (table && table.numRows === 1 && table.numCols === 1 &&
   #|         table.schema.fields[0].name === 'Count') {
@@ -116,7 +93,6 @@ extern "js" fn js_install() -> JsDuckdb =
   #|   }
   #|
   #|   const iso = (d) => d.toISOString()
-  #|
   #|   const decimal_text = (unscaled, scale) => {
   #|     const negative = unscaled.startsWith('-')
   #|     const digits = negative ? unscaled.slice(1) : unscaled
@@ -125,9 +101,6 @@ extern "js" fn js_install() -> JsDuckdb =
   #|     const frac = padded.slice(padded.length - scale)
   #|     return (negative ? '-' : '') + (scale > 0 ? whole + '.' + frac : whole)
   #|   }
-  #|
-  #|   /* DuckDB's own text form for a cell, which is what `duckdb_value_varchar` answers on
-  #|      native. Arrow's richer types are the ones that need spelling out. */
   #|   const text_of = (table, col, v) => {
   #|     if (v === null || v === undefined) return ''
   #|     const t = String(table.schema.fields[col].type)
@@ -142,27 +115,17 @@ extern "js" fn js_install() -> JsDuckdb =
   #|     }
   #|     return String(v)
   #|   }
-  #|
-  #|   /* A BLOB cannot cross the worker protocol, which is JSON: a typed array arrives as a
-  #|      plain object and the binder rejects it. DuckDB's own STRING -> BLOB conversion takes
-  #|      `\xNN` escapes, so the bytes travel as an ASCII string and land unchanged. */
   #|   const escape_blob = (bytes) => {
   #|     let out = ''
   #|     for (const b of bytes) out += '\\x' + b.toString(16).padStart(2, '0')
   #|     return out
   #|   }
-  #|
   #|   const table_of = (id) => results.get(Number(id))
   #|
   #|   return {
   #|     start,
   #|     present() {
-  #|       try {
-  #|         locate()
-  #|         return true
-  #|       } catch (e) {
-  #|         return false
-  #|       }
+  #|       try { locate(); return true } catch (e) { return false }
   #|     },
   #|     open(database) {
   #|       try {
@@ -180,21 +143,14 @@ extern "js" fn js_install() -> JsDuckdb =
   #|       const c = prepareds.get(-Number(handle))
   #|       if (c) {
   #|         prepareds.delete(-Number(handle))
-  #|         try { c.close() } catch (e) { /* already gone */ }
+  #|         try { c.close() } catch (e) {}
   #|       }
   #|     },
-  #|     connection(handle) {
-  #|       return prepareds.get(-Number(handle))
-  #|     },
+  #|     connection(handle) { return prepareds.get(-Number(handle)) },
   #|     exec(handle, sql) {
   #|       const c = prepareds.get(-Number(handle))
   #|       if (!c) { lastError = 'the connection is closed'; return -1n }
-  #|       try {
-  #|         return count_of(c.query(dec.decode(sql)))
-  #|       } catch (e) {
-  #|         lastError = e.message
-  #|         return -1n
-  #|       }
+  #|       try { return count_of(c.query(dec.decode(sql))) } catch (e) { lastError = e.message; return -1n }
   #|     },
   #|     query(handle, sql) {
   #|       const c = prepareds.get(-Number(handle))
@@ -209,23 +165,11 @@ extern "js" fn js_install() -> JsDuckdb =
   #|         return 0n
   #|       }
   #|     },
-  #|     error() {
-  #|       return enc.encode(lastError)
-  #|     },
-  #|     result_message(_id) {
-  #|       return enc.encode('')
-  #|     },
-  #|     result_close(id) {
-  #|       results.delete(Number(id))
-  #|     },
-  #|     cols(id) {
-  #|       const t = table_of(id)
-  #|       return t ? t.numCols : 0
-  #|     },
-  #|     rows(id) {
-  #|       const t = table_of(id)
-  #|       return t ? BigInt(t.numRows) : 0n
-  #|     },
+  #|     error() { return enc.encode(lastError) },
+  #|     result_message(_id) { return enc.encode('') },
+  #|     result_close(id) { results.delete(Number(id)) },
+  #|     cols(id) { const t = table_of(id); return t ? t.numCols : 0 },
+  #|     rows(id) { const t = table_of(id); return t ? BigInt(t.numRows) : 0n },
   #|     col_name(id, col) {
   #|       const t = table_of(id)
   #|       return enc.encode(t ? t.schema.fields[col].name : '')
@@ -236,10 +180,7 @@ extern "js" fn js_install() -> JsDuckdb =
   #|       return kind_of(t, col, t.getChildAt(col).get(Number(row)))
   #|     },
   #|     cell_int(id, col, row) {
-  #|       const t = table_of(id)
-  #|       const v = t.getChildAt(col).get(Number(row))
-  #|       /* MoonBit's Int64 is the unsigned 64-bit pattern, so a negative value is handed
-  #|          over already wrapped — the same bits the C API would leave in the register. */
+  #|       const v = table_of(id).getChildAt(col).get(Number(row))
   #|       return BigInt.asUintN(64, typeof v === 'bigint' ? v : BigInt(Math.trunc(Number(v))))
   #|     },
   #|     cell_double(id, col, row) {
@@ -269,11 +210,6 @@ extern "js" fn js_install() -> JsDuckdb =
   #|         return 0n
   #|       }
   #|     },
-  #|     /* The values are collected here and handed to `query` in one call: DuckDB's JS
-  #|        binding takes them as arguments, not as a separate bind step. A 64-bit value
-  #|        travels as a Number because the worker protocol is JSON, which has no BigInt —
-  #|        so a parameter above 2^53 loses its low bits on this target, as it would in any
-  #|        JSON hop. */
   #|     bind(id, index, kind, i, d, b, bytes) {
   #|       const p = prepareds.get(Number(id))
   #|       if (!p) return 1
@@ -286,25 +222,18 @@ extern "js" fn js_install() -> JsDuckdb =
   #|         : escape_blob(bytes)
   #|       return 0
   #|     },
-  #|     prepare_message(_id) {
-  #|       return enc.encode(lastError)
-  #|     },
+  #|     prepare_message(_id) { return enc.encode(lastError) },
   #|     prepare_close(id) {
   #|       const p = prepareds.get(Number(id))
   #|       if (p) {
   #|         prepareds.delete(Number(id))
-  #|         try { p.stmt.close() } catch (e) { /* already gone */ }
+  #|         try { p.stmt.close() } catch (e) {}
   #|       }
   #|     },
   #|     exec_prepared(id) {
   #|       const p = prepareds.get(Number(id))
   #|       if (!p) { lastError = 'the statement is closed'; return -1n }
-  #|       try {
-  #|         return count_of(p.stmt.query(...p.values))
-  #|       } catch (e) {
-  #|         lastError = e.message
-  #|         return -1n
-  #|       }
+  #|       try { return count_of(p.stmt.query(...p.values)) } catch (e) { lastError = e.message; return -1n }
   #|     },
   #|     query_prepared(id) {
   #|       const p = prepareds.get(Number(id))
@@ -323,7 +252,6 @@ extern "js" fn js_install() -> JsDuckdb =
   #| })())
 
 ///|
-/// Instantiate the engine, once per process. Resolves to `0` when it is ready.
 extern "js" fn js_present() -> Bool =
   #| () => globalThis.__moondb_duckdb.present()
 

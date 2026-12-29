@@ -30,11 +30,11 @@ fn read_row(st : Int64, ncol : Int32) -> Array[@moondb.Value] {
   let vals : Array[@moondb.Value] = []
   for i = 0; i < ncol; i = i + 1 {
     let v : @moondb.Value = match ffi_col_type(st, i) {
-      1 => @moondb.Int64(ffi_col_int64(st, i))
-      2 => @moondb.Double(ffi_col_double(st, i))
-      3 => @moondb.Text(bytes_to_str(ffi_col_text(st, i)))
-      4 => @moondb.Blob(ffi_col_blob(st, i))
-      _ => @moondb.Null
+      1 => @moondb.Value::Int64(ffi_col_int64(st, i))
+      2 => @moondb.Value::Double(ffi_col_double(st, i))
+      3 => @moondb.Value::Text(bytes_to_str(ffi_col_text(st, i)))
+      4 => @moondb.Value::Blob(ffi_col_blob(st, i))
+      _ => @moondb.Value::Null
     }
     vals.push(v)
   }

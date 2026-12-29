@@ -30,36 +30,38 @@ test "parse_double handles fractions and exponents" {
 test "decode_value maps type OIDs to typed cases" {
   assert_eq(
     @moonpostgres.decode_value(@moonpostgres.OID_INT4, false, "123") ==
-    @moondb.Int(123),
+    @moondb.Value::Int(123),
     true,
   )
   assert_eq(
     @moonpostgres.decode_value(@moonpostgres.OID_INT8, false, "10000000000") ==
-    @moondb.Int64(10000000000L),
+    @moondb.Value::Int64(10000000000L),
     true,
   )
   assert_eq(
     @moonpostgres.decode_value(@moonpostgres.OID_BOOL, false, "t") ==
-    @moondb.Bool(true),
+    @moondb.Value::Bool(true),
     true,
   )
   assert_eq(
     @moonpostgres.decode_value(@moonpostgres.OID_BOOL, false, "f") ==
-    @moondb.Bool(false),
+    @moondb.Value::Bool(false),
     true,
   )
   assert_eq(
     @moonpostgres.decode_value(@moonpostgres.OID_FLOAT8, false, "1.5") ==
-    @moondb.Double(1.5),
+    @moondb.Value::Double(1.5),
     true,
   )
   assert_eq(
-    @moonpostgres.decode_value(25, false, "hello") == @moondb.Text("hello"),
+    @moonpostgres.decode_value(25, false, "hello") ==
+    @moondb.Value::Text("hello"),
     true,
   )
   // NULL wins over any type
   assert_eq(
-    @moonpostgres.decode_value(@moonpostgres.OID_INT4, true, "") == @moondb.Null,
+    @moonpostgres.decode_value(@moonpostgres.OID_INT4, true, "") ==
+    @moondb.Value::Null,
     true,
   )
 }
@@ -72,9 +74,9 @@ test "decode_value bytea hex round-trips through encode_param" {
     false,
     "\\x00deadbeef7f",
   )
-  assert_eq(decoded == @moondb.Blob(original), true)
+  assert_eq(decoded == @moondb.Value::Blob(original), true)
   // encode_param of that blob is the same \x hex text a bind would send
-  match @moonpostgres.encode_param(@moondb.Blob(original)) {
+  match @moonpostgres.encode_param(@moondb.Value::Blob(original)) {
     Some(bytes) =>
       assert_eq(@moonpostgres.utf8_decode(bytes), "\\x00deadbeef7f")
     None => fail("blob encoded as NULL")
@@ -83,16 +85,16 @@ test "decode_value bytea hex round-trips through encode_param" {
 
 ///|
 test "encode_param renders bound values as text, NULL as None" {
-  assert_eq(@moonpostgres.encode_param(@moondb.Null) is None, true)
-  match @moonpostgres.encode_param(@moondb.Int(42)) {
+  assert_eq(@moonpostgres.encode_param(@moondb.Value::Null) is None, true)
+  match @moonpostgres.encode_param(@moondb.Value::Int(42)) {
     Some(b) => assert_eq(@moonpostgres.utf8_decode(b), "42")
     None => fail("Int became NULL")
   }
-  match @moonpostgres.encode_param(@moondb.Bool(true)) {
+  match @moonpostgres.encode_param(@moondb.Value::Bool(true)) {
     Some(b) => assert_eq(@moonpostgres.utf8_decode(b), "t")
     None => fail("Bool became NULL")
   }
-  match @moonpostgres.encode_param(@moondb.Text("O'Brien")) {
+  match @moonpostgres.encode_param(@moondb.Value::Text("O'Brien")) {
     Some(b) => assert_eq(@moonpostgres.utf8_decode(b), "O'Brien")
     None => fail("Text became NULL")
   }

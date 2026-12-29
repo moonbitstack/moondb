@@ -6,13 +6,15 @@
 supported_targets = "native"
 
 import {
+  "moonbitlang/async",
   "moonbitstack/moondb",
+  "moonbitstack/moondate",
+  "moonbitstack/moonward",
   "moonbitstack/moonpostgres",
   "moonbitstack/moontls/tls",
 }
 
 import {
-  "moonbitlang/async",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
   "moonbitstack/moondb/conformance",

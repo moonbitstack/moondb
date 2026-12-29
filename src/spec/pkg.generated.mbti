@@ -1,0 +1,480 @@
+// Generated file, DON'T EDIT IT
+package "moonbitstack/moondb/spec"
+
+import {
+  "moonbitlang/core/bigint",
+  "moonbitlang/core/debug",
+  "moonbitstack/moondate",
+  "moonbitstack/moonnum",
+  "moonbitstack/moonnum/dec",
+  "moonbitstack/moonuuid",
+  "moonbitstack/moonward",
+}
+
+// Values
+pub fn bytes_to_hex(Bytes) -> String
+
+pub fn classify_sqlstate(String) -> ErrorKind
+
+pub let clickhouse_spec : DialectSpec
+
+pub let cockroach_spec : DialectSpec
+
+pub fn cursor_iter(&Cursor) -> Iter[Row]
+
+pub fn drain(&Cursor) -> Array[Row] raise DbError
+
+pub async fn drain_async(&AsyncCursor) -> Array[Row] raise DbError
+
+pub let duckdb_spec : DialectSpec
+
+pub let mysql_spec : DialectSpec
+
+pub let postgres_spec : DialectSpec
+
+pub let sqlite_spec : DialectSpec
+
+pub let sqlserver_spec : DialectSpec
+
+pub let tidb_spec : DialectSpec
+
+// Errors
+pub(all) suberror DbError {
+  ConnectError(String)
+  QueryError(String)
+  TypeError(String)
+  Closed
+  Server(ServerDetail)
+}
+pub fn DbError::code(Self) -> Int32?
+pub fn DbError::error_class(Self) -> @moonward.ErrorClass
+pub fn DbError::kind(Self) -> ErrorKind
+pub fn DbError::output(Self, &Logger) -> Unit
+pub fn DbError::sqlstate(Self) -> String?
+pub fn DbError::to_string(Self) -> String
+pub impl Show for DbError
+pub impl @moonward.ErrorClassified for DbError
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum AccessMode {
+  ReadWrite
+  ReadOnly
+}
+pub fn AccessMode::equal(Self, Self) -> Bool
+pub fn AccessMode::not_equal(Self, Self) -> Bool
+pub fn AccessMode::to_repr(Self) -> @debug.Repr
+
+pub struct ArrayCursor {
+  rows : Array[Row]
+  mut pos : Int32
+}
+pub fn ArrayCursor::close(Self) -> Unit
+pub fn ArrayCursor::columns(Self) -> Array[String]
+pub fn ArrayCursor::fetch_many(Self, Int32) -> Array[Row] raise DbError
+pub fn ArrayCursor::new(Array[Row]) -> Self
+pub fn ArrayCursor::next(Self) -> Row? raise DbError
+pub impl Cursor for ArrayCursor
+
+pub struct AsyncArrayCursor {
+  rows : Array[Row]
+  mut pos : Int32
+}
+pub async fn AsyncArrayCursor::close(Self) -> Unit
+pub fn AsyncArrayCursor::columns(Self) -> Array[String]
+pub async fn AsyncArrayCursor::fetch_many(Self, Int32) -> Array[Row] raise DbError
+pub fn AsyncArrayCursor::new(Array[Row]) -> Self
+pub async fn AsyncArrayCursor::next(Self) -> Row? raise DbError
+pub impl AsyncCursor for AsyncArrayCursor
+
+pub struct BufferedAsyncStmt[T] {
+  driver : T
+  text : String
+  mut params : Array[Value]
+  mut closed : Bool
+}
+pub fn[T] BufferedAsyncStmt::new(T, String) -> Self[T]
+
+pub struct BufferedStmt[T] {
+  driver : T
+  text : String
+  mut params : Array[Value]
+  mut closed : Bool
+}
+pub fn[T] BufferedStmt::new(T, String) -> Self[T]
+
+#derive(Eq)
+pub(all) struct Capabilities {
+  dialect : Dialect
+  prepared_statements : Bool
+  named_parameters : Bool
+  server_cursors : Bool
+  streaming_copy : Bool
+  notifications : Bool
+  transactions : Bool
+  savepoints : Bool
+  multiple_result_sets : Bool
+  unsigned_integers : Bool
+  returning : Bool
+}
+pub fn Capabilities::count(Self) -> Int32
+pub fn Capabilities::equal(Self, Self) -> Bool
+pub fn Capabilities::for_dialect(Dialect) -> Self
+pub fn Capabilities::is_for(Self, Dialect) -> Bool
+pub fn Capabilities::not_equal(Self, Self) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CursorConfig {
+  fetch_size : Int32
+  low_watermark : Int32
+  high_watermark : Int32
+}
+pub fn CursorConfig::equal(Self, Self) -> Bool
+pub fn CursorConfig::new(fetch_size? : Int32, low_watermark? : Int32, high_watermark? : Int32) -> Self raise DbError
+pub fn CursorConfig::not_equal(Self, Self) -> Bool
+pub fn CursorConfig::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Dialect {
+  Sqlite
+  Postgres
+  Mysql
+  Clickhouse
+  Duckdb
+  Sqlserver
+}
+pub fn Dialect::equal(Self, Self) -> Bool
+pub fn Dialect::name(Self) -> String
+pub fn Dialect::not_equal(Self, Self) -> Bool
+pub fn Dialect::parse(String) -> Self?
+pub fn Dialect::placeholder(Self, Int32) -> String
+pub fn Dialect::spec(Self) -> DialectSpec
+pub fn Dialect::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DialectSpec {
+  name : String
+  placeholder_style : PlaceholderStyle
+  ident_quote_open : String
+  ident_quote_close : String
+  supports_returning : Bool
+  supports_upsert : Bool
+  supports_transactions : Bool
+  supports_savepoints : Bool
+  supports_vector : Bool
+  supports_pipeline : Bool
+  supports_window : Bool
+  backslash_escapes : Bool
+  nested_block_comments : Bool
+  hash_line_comments : Bool
+  dollar_quotes : Bool
+  savepoint_begin : String
+  savepoint_release : String
+  savepoint_rollback : String
+}
+pub fn DialectSpec::by_name(String) -> Self?
+pub fn DialectSpec::custom(String, placeholder_style? : PlaceholderStyle, ident_quote_open? : String, ident_quote_close? : String, supports_returning? : Bool, supports_upsert? : Bool, supports_transactions? : Bool, supports_savepoints? : Bool, supports_vector? : Bool, supports_pipeline? : Bool, supports_window? : Bool, backslash_escapes? : Bool, nested_block_comments? : Bool, hash_line_comments? : Bool, dollar_quotes? : Bool, savepoint_begin? : String, savepoint_release? : String, savepoint_rollback? : String) -> Self
+pub fn DialectSpec::equal(Self, Self) -> Bool
+pub fn DialectSpec::not_equal(Self, Self) -> Bool
+pub fn DialectSpec::placeholder(Self, Int32) -> String
+pub fn DialectSpec::quote_ident(Self, String) -> String
+pub fn DialectSpec::reuses_placeholder(Self) -> Bool
+pub fn DialectSpec::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ErrorKind {
+  Interface
+  Database
+  Data
+  Operational
+  Integrity
+  Programming
+  Internal
+  NotSupported
+}
+pub fn ErrorKind::equal(Self, Self) -> Bool
+pub fn ErrorKind::not_equal(Self, Self) -> Bool
+pub fn ErrorKind::to_repr(Self) -> @debug.Repr
+pub fn ErrorKind::to_string(Self) -> String
+
+#derive(Eq)
+pub(all) struct ExecResult {
+  rows_affected : Int64
+  last_insert_id : Int64
+}
+pub fn ExecResult::equal(Self, Self) -> Bool
+pub fn ExecResult::not_equal(Self, Self) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub(all) enum IsolationLevel {
+  ReadUncommitted
+  ReadCommitted
+  RepeatableRead
+  Serializable
+  Snapshot
+}
+pub fn IsolationLevel::equal(Self, Self) -> Bool
+pub fn IsolationLevel::not_equal(Self, Self) -> Bool
+pub fn IsolationLevel::sql_name(Self) -> String
+pub fn IsolationLevel::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PlaceholderStyle {
+  Question
+  Dollar
+  AtP
+  Colon
+  Custom(String)
+}
+pub fn PlaceholderStyle::equal(Self, Self) -> Bool
+pub fn PlaceholderStyle::not_equal(Self, Self) -> Bool
+pub fn PlaceholderStyle::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Row {
+  columns : Array[String]
+  values : Array[Value]
+}
+pub fn Row::array(Self, Int32) -> Array[Value] raise DbError
+pub fn Row::array_by(Self, String) -> Array[Value] raise DbError
+#alias("_[_]")
+pub fn Row::at(Self, Int32) -> Value raise DbError
+#callsite(autofill(loc))
+pub fn Row::blob(Self, Int32, loc~ : SourceLoc) -> Bytes raise DbError
+pub fn Row::blob_by(Self, String) -> Bytes raise DbError
+#callsite(autofill(loc))
+pub fn Row::bool(Self, Int32, loc~ : SourceLoc) -> Bool raise DbError
+pub fn Row::bool_by(Self, String) -> Bool raise DbError
+pub fn Row::by_name(Self, String) -> Value?
+#callsite(autofill(loc))
+pub fn Row::double(Self, Int32, loc~ : SourceLoc) -> Double raise DbError
+pub fn Row::double_by(Self, String) -> Double raise DbError
+pub fn Row::equal(Self, Self) -> Bool
+#callsite(autofill(loc))
+pub fn Row::float(Self, Int32, loc~ : SourceLoc) -> Float raise DbError
+pub fn Row::float_by(Self, String) -> Float raise DbError
+#callsite(autofill(loc))
+pub fn Row::get(Self, Int32, loc~ : SourceLoc) -> Value raise DbError
+#callsite(autofill(loc))
+pub fn Row::index_of(Self, String, loc~ : SourceLoc) -> Int32 raise DbError
+#callsite(autofill(loc))
+pub fn Row::int(Self, Int32, loc~ : SourceLoc) -> Int32 raise DbError
+#callsite(autofill(loc))
+pub fn Row::int64(Self, Int32, loc~ : SourceLoc) -> Int64 raise DbError
+pub fn Row::int64_by(Self, String) -> Int64 raise DbError
+pub fn Row::int_by(Self, String) -> Int32 raise DbError
+#callsite(autofill(loc))
+pub fn Row::is_null(Self, Int32, loc~ : SourceLoc) -> Bool raise DbError
+#callsite(autofill(loc))
+pub fn Row::is_null_by(Self, String, loc~ : SourceLoc) -> Bool raise DbError
+pub fn Row::iter(Self) -> Iter[Value]
+pub fn Row::iter2(Self) -> Iter2[String, Value]
+pub fn Row::json(Self, Int32) -> String raise DbError
+pub fn Row::json_by(Self, String) -> String raise DbError
+pub fn Row::not_equal(Self, Self) -> Bool
+pub fn Row::numeric(Self, Int32) -> String raise DbError
+pub fn Row::numeric_by(Self, String) -> String raise DbError
+#callsite(autofill(loc))
+pub fn[T : FromValue] Row::read(Self, Int32, loc~ : SourceLoc) -> T raise DbError
+#callsite(autofill(loc))
+pub fn[T : FromValue] Row::read_by(Self, String, loc~ : SourceLoc) -> T raise DbError
+#callsite(autofill(loc))
+pub fn Row::text(Self, Int32, loc~ : SourceLoc) -> String raise DbError
+pub fn Row::text_by(Self, String) -> String raise DbError
+pub fn Row::time(Self, Int32) -> String raise DbError
+pub fn Row::time_by(Self, String) -> String raise DbError
+pub fn Row::to_repr(Self) -> @debug.Repr
+pub fn Row::uuid(Self, Int32) -> Bytes raise DbError
+pub fn Row::uuid_by(Self, String) -> Bytes raise DbError
+pub fn Row::vector(Self, Int32) -> FixedArray[Float] raise DbError
+pub fn Row::vector_by(Self, String) -> FixedArray[Float] raise DbError
+pub fn Row::width(Self) -> Int32
+
+pub(all) struct ServerDetail {
+  kind : ErrorKind
+  sqlstate : String?
+  code : Int32?
+  message : String
+  detail : String?
+  hint : String?
+  severity : String?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TxOptions {
+  isolation : IsolationLevel?
+  access : AccessMode
+  deferrable : Bool
+}
+pub fn TxOptions::default() -> Self
+pub fn TxOptions::equal(Self, Self) -> Bool
+pub fn TxOptions::not_equal(Self, Self) -> Bool
+pub fn TxOptions::read_only(isolation? : IsolationLevel) -> Self
+pub fn TxOptions::serializable(access? : AccessMode) -> Self
+pub fn TxOptions::snapshot() -> Self
+pub fn TxOptions::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Value {
+  Null
+  Bool(Bool)
+  Int(Int32)
+  Int64(Int64)
+  Float(Float)
+  Double(Double)
+  Text(String)
+  Blob(Bytes)
+  Time(String)
+  Numeric(String)
+  Uuid(Bytes)
+  Json(String)
+  Array(Array[Value])
+  Vector(FixedArray[Float])
+}
+pub fn Value::equal(Self, Self) -> Bool
+pub fn Value::from_value(Self) -> Self raise DbError
+pub fn Value::is_null(Self) -> Bool
+pub fn Value::json_text(Self) -> String
+pub fn Value::kind(Self) -> String
+pub fn Value::not_equal(Self, Self) -> Bool
+pub fn Value::output(Self, &Logger) -> Unit
+pub fn Value::to_repr(Self) -> @debug.Repr
+pub fn Value::to_string(Self) -> String
+pub fn Value::to_value(Self) -> Self
+pub impl Show for Value
+pub impl FromValue for Value
+pub impl ToValue for Value
+
+// Type aliases
+
+// Traits
+pub(open) trait AsyncArrowSource {
+  async fn query_arrow_ipc(Self, String, Array[Value]) -> Array[BytesView] raise DbError
+}
+
+pub(open) trait AsyncBulkIngest {
+  async fn write_row(Self, Array[Value]) -> Unit raise DbError
+  async fn write_batch(Self, ArrayView[Array[Value]]) -> Unit raise DbError = _
+  async fn write_columns(Self, Array[String], ArrayView[Array[Value]]) -> Unit raise DbError = _
+  async fn finish(Self) -> ExecResult raise DbError
+  async fn abort(Self) -> Unit
+}
+
+pub(open) trait AsyncCursor {
+  async fn next(Self) -> Row? raise DbError
+  async fn close(Self) -> Unit
+  fn columns(Self) -> Array[String] = _
+  async fn fetch_many(Self, Int32) -> Array[Row] raise DbError = _
+}
+
+pub(open) trait AsyncDriver {
+  async fn execute(Self, String, Array[Value]) -> ExecResult raise DbError
+  async fn query(Self, String, Array[Value]) -> Array[Row] raise DbError
+  async fn query_stream(Self, String, Array[Value]) -> &AsyncCursor raise DbError = _
+  async fn begin(Self) -> Unit raise DbError
+  async fn begin_with(Self, TxOptions) -> Unit raise DbError = _
+  async fn commit(Self) -> Unit raise DbError
+  async fn rollback(Self) -> Unit raise DbError
+  async fn close(Self) -> Unit
+  async fn ping(Self) -> Bool = _
+  async fn prepare(Self, String) -> &AsyncStmt raise DbError = _
+  fn dialect(Self) -> Dialect = _
+  fn spec(Self) -> DialectSpec = _
+  fn capabilities(Self) -> Capabilities = _
+}
+
+pub(open) trait AsyncStmt {
+  async fn bind(Self, Array[Value]) -> Unit raise DbError
+  async fn execute(Self) -> ExecResult raise DbError
+  async fn query(Self) -> Array[Row] raise DbError
+  async fn query_stream(Self) -> &AsyncCursor raise DbError = _
+  async fn close(Self) -> Unit
+  fn sql(Self) -> String
+  fn params(Self) -> Array[String]
+  async fn bind_named(Self, Map[String, Value]) -> Unit raise DbError = _
+}
+
+pub(open) trait BulkIngest {
+  fn write_row(Self, Array[Value]) -> Unit raise DbError
+  fn write_batch(Self, ArrayView[Array[Value]]) -> Unit raise DbError = _
+  fn write_columns(Self, Array[String], ArrayView[Array[Value]]) -> Unit raise DbError = _
+  fn finish(Self) -> ExecResult raise DbError
+  fn abort(Self) -> Unit
+}
+
+pub(open) trait Cursor {
+  fn next(Self) -> Row? raise DbError
+  fn close(Self) -> Unit
+  fn columns(Self) -> Array[String] = _
+  fn fetch_many(Self, Int32) -> Array[Row] raise DbError = _
+}
+
+pub(open) trait Driver {
+  fn execute(Self, String, Array[Value]) -> ExecResult raise DbError
+  fn query(Self, String, Array[Value]) -> Array[Row] raise DbError
+  fn query_stream(Self, String, Array[Value]) -> &Cursor raise DbError = _
+  fn begin(Self) -> Unit raise DbError
+  fn begin_with(Self, TxOptions) -> Unit raise DbError = _
+  fn commit(Self) -> Unit raise DbError
+  fn rollback(Self) -> Unit raise DbError
+  fn close(Self) -> Unit
+  fn ping(Self) -> Bool = _
+  fn prepare(Self, String) -> &Stmt raise DbError = _
+  fn dialect(Self) -> Dialect = _
+  fn spec(Self) -> DialectSpec = _
+  fn capabilities(Self) -> Capabilities = _
+}
+
+pub(open) trait FromValue {
+  fn from_value(Value) -> Self raise DbError
+}
+pub impl FromValue for Bool
+pub impl FromValue for Int32
+pub impl FromValue for Int64
+pub impl FromValue for Float
+pub impl FromValue for Double
+pub impl FromValue for String
+pub impl[T : FromValue] FromValue for T?
+pub impl FromValue for FixedArray[Float]
+pub impl FromValue for Bytes
+pub impl FromValue for @bigint.BigInt
+pub impl FromValue for Array[Value]
+pub impl FromValue for @moondate.Date
+pub impl FromValue for @moondate.Moment
+pub impl FromValue for @moondate.Span
+pub impl FromValue for @moondate.Time
+pub impl FromValue for @dec.Dec
+pub impl FromValue for @moonuuid.Uuid
+
+pub(open) trait Stmt {
+  fn bind(Self, Array[Value]) -> Unit raise DbError
+  fn execute(Self) -> ExecResult raise DbError
+  fn query(Self) -> Array[Row] raise DbError
+  fn query_stream(Self) -> &Cursor raise DbError = _
+  fn close(Self) -> Unit
+  fn sql(Self) -> String
+  fn params(Self) -> Array[String]
+  fn bind_named(Self, Map[String, Value]) -> Unit raise DbError = _
+}
+
+pub(open) trait ToValue {
+  fn to_value(Self) -> Value
+}
+pub impl ToValue for Bool
+pub impl ToValue for Int32
+pub impl ToValue for Int64
+pub impl ToValue for Float
+pub impl ToValue for Double
+pub impl ToValue for String
+pub impl[T : ToValue] ToValue for T?
+pub impl ToValue for FixedArray[Float]
+pub impl ToValue for Bytes
+pub impl ToValue for @bigint.BigInt
+pub impl ToValue for Array[Value]
+pub impl ToValue for @moondate.Date
+pub impl ToValue for @moondate.Moment
+pub impl ToValue for @moondate.Span
+pub impl ToValue for @moondate.Time
+pub impl ToValue for @moonnum.Fixed
+pub impl ToValue for @dec.Dec
+pub impl ToValue for @moonuuid.Uuid

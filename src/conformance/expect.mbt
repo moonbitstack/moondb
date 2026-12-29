@@ -10,7 +10,7 @@
 /// it does not.
 fn expect(ok : Bool, message : String) -> Unit raise @moondb.DbError {
   if !ok {
-    raise @moondb.QueryError(message)
+    raise @moondb.DbError::QueryError(message)
   }
 }
 

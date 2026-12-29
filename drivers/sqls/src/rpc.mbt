@@ -127,16 +127,19 @@ fn rewrite(sql : String) -> String {
 /// The T-SQL type a value binds as.
 fn declaration_of(value : @moondb.Value) -> String {
   match value {
-    @moondb.Null => "int"
-    @moondb.Bool(_) => "bit"
-    @moondb.Int(_) => "int"
-    @moondb.Int64(_) => "bigint"
-    @moondb.Double(_) => "float"
-    @moondb.Text(_) | @moondb.Time(_) | @moondb.Numeric(_) | @moondb.Json(_) =>
-      "nvarchar(max)"
-    @moondb.Blob(_) => "varbinary(max)"
-    @moondb.Uuid(_) => "uniqueidentifier"
-    @moondb.Array(_) => "nvarchar(max)"
+    @moondb.Value::Null => "int"
+    @moondb.Value::Bool(_) => "bit"
+    @moondb.Value::Int(_) => "int"
+    @moondb.Value::Int64(_) => "bigint"
+    @moondb.Value::Float(_) => "real"
+    @moondb.Value::Double(_) => "float"
+    @moondb.Value::Text(_)
+    | @moondb.Value::Time(_)
+    | @moondb.Value::Numeric(_)
+    | @moondb.Value::Json(_) => "nvarchar(max)"
+    @moondb.Value::Blob(_) => "varbinary(max)"
+    @moondb.Value::Uuid(_) => "uniqueidentifier"
+    @moondb.Value::Array(_) | @moondb.Value::Vector(_) => "nvarchar(max)"
   }
 }
 
@@ -179,65 +182,58 @@ fn put_param_name(out : Buffer, name : String) -> Unit {
 /// declaration for every column that might be missing.
 fn put_typed_value(out : Buffer, value : @moondb.Value) -> Unit {
   match value {
-    @moondb.Null => {
+    @moondb.Value::Null => {
       out.write_byte(b'\x26') // INTN
       out.write_byte(b'\x08')
       out.write_byte(b'\x00') // length zero is NULL
     }
-    @moondb.Bool(v) => {
+    @moondb.Value::Bool(v) => {
       out.write_byte(b'\x68') // BITN
       out.write_byte(b'\x01')
       out.write_byte(b'\x01')
       out.write_byte((if v { 1 } else { 0 }).to_byte())
     }
-    @moondb.Int(v) => {
+    @moondb.Value::Int(v) => {
       out.write_byte(b'\x26') // INTN
       out.write_byte(b'\x04')
       out.write_byte(b'\x04')
       put_u32(out, v)
     }
-    @moondb.Int64(v) => {
+    @moondb.Value::Int64(v) => {
       out.write_byte(b'\x26')
       out.write_byte(b'\x08')
       out.write_byte(b'\x08')
       put_u64(out, v)
     }
-    @moondb.Double(v) => {
+    @moondb.Value::Float(v) => {
+      out.write_byte(b'\x6d') // FLTN
+      out.write_byte(b'\x04')
+      out.write_byte(b'\x04')
+      put_u32(out, v.reinterpret_as_int())
+    }
+    @moondb.Value::Double(v) => {
       out.write_byte(b'\x6d') // FLTN
       out.write_byte(b'\x08')
       out.write_byte(b'\x08')
       put_u64(out, v.reinterpret_as_int64())
     }
-    @moondb.Blob(v) => {
+    @moondb.Value::Blob(v) => {
       out.write_byte(b'\xa5') // BIGVARBINARY
       put_u16(out, 0xFFFF)
       plp(out, v)
     }
-    @moondb.Uuid(v) => {
+    @moondb.Value::Uuid(v) => {
       out.write_byte(b'\x24') // GUID
       out.write_byte(b'\x10')
       out.write_byte(b'\x10')
       out.write_bytesview(v)
     }
-    @moondb.Text(v) | @moondb.Time(v) | @moondb.Numeric(v) | @moondb.Json(v) =>
-      nvarchar_value(out, v)
-    @moondb.Array(v) => {
-      let text = Buffer()
-      text.write_byte(b'[')
-      for i = 0; i < v.length(); i = i + 1 {
-        if i > 0 {
-          text.write_byte(b',')
-        }
-        match v[i] {
-          @moondb.Int(n) => text.write_bytesview(@utf8.encode(n.to_string()))
-          @moondb.Int64(n) => text.write_bytesview(@utf8.encode(n.to_string()))
-          @moondb.Double(n) => text.write_bytesview(@utf8.encode(n.to_string()))
-          _ => ()
-        }
-      }
-      text.write_byte(b']')
-      nvarchar_value(out, decode_lossy(text.to_bytes()))
-    }
+    @moondb.Value::Text(v)
+    | @moondb.Value::Time(v)
+    | @moondb.Value::Numeric(v)
+    | @moondb.Value::Json(v) => nvarchar_value(out, v)
+    @moondb.Value::Array(_) | @moondb.Value::Vector(_) =>
+      nvarchar_value(out, value.json_text())
   }
 }
 
@@ -311,10 +307,10 @@ fn declaration_list(params : Array[@moondb.Value]) -> String {
 /// and its parameter declaration, followed by the values themselves.
 fn build_rpc(sql : String, params : Array[@moondb.Value], txn : Bytes) -> Bytes {
   let call : Array[RpcParam] = [
-    { name: "@statement", value: @moondb.Text(sql), by_ref: false, },
+    { name: "@statement", value: @moondb.Value::Text(sql), by_ref: false, },
     {
       name: "@params",
-      value: @moondb.Text(declaration_list(params)),
+      value: @moondb.Value::Text(declaration_list(params)),
       by_ref: false,
     },
   ]

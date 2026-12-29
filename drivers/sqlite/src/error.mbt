@@ -41,7 +41,7 @@ fn raise_code(code : Int32, message : String) -> Unit raise @moondb.DbError {
 /// The `DbError` a SQLite result code becomes. Kept separate from the raising so a test can
 /// ask for the classification of a code without provoking it.
 fn failure_of(code : Int32, message : String) -> @moondb.DbError {
-  @moondb.Server({
+  @moondb.DbError::Server({
     kind: classify_result_code(code),
     sqlstate: None,
     code: Some(code),

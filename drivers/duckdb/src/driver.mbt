@@ -28,7 +28,7 @@ pub fn DuckdbDriver::is_closed(self : DuckdbDriver) -> Bool {
 ///|
 fn DuckdbDriver::ensure_open(self : DuckdbDriver) -> Unit raise @moondb.DbError {
   if self.closed {
-    raise @moondb.Closed
+    raise @moondb.DbError::Closed
   }
 }
 
@@ -155,6 +155,11 @@ pub impl @moondb.Driver for DuckdbDriver with fn dialect(_self) {
 }
 
 ///|
+pub impl @moondb.Driver for DuckdbDriver with fn spec(_self) {
+  @moondb.duckdb_spec
+}
+
+///|
 pub impl @moondb.Driver for DuckdbDriver with fn capabilities(_self) {
   @moondb.Capabilities::for_dialect(@moondb.Dialect::Duckdb)
 }
@@ -164,12 +169,14 @@ pub extend DuckdbDriver with @moondb.Driver::{
   execute,
   query,
   begin,
+  begin_with,
   commit,
   rollback,
   close,
   ping,
   prepare,
   dialect,
+  spec,
   capabilities,
   query_stream,
 }

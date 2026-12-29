@@ -132,7 +132,7 @@ async test "integration: binary and text results agree column by column" {
     binary=true,
   )
   match (nan_text[0].values[0], nan_binary[0].values[0]) {
-    (@moondb.Double(a), @moondb.Double(b)) =>
+    (@moondb.Value::Double(a), @moondb.Value::Double(b)) =>
       assert_eq(a.is_nan() && b.is_nan(), true)
     _ => fail("NaN is not a Double in one of the two formats")
   }
@@ -141,10 +141,10 @@ async test "integration: binary and text results agree column by column" {
   // A statement with parameters takes the same path: both modes bind `$1` and agree.
   let param_sql = "SELECT $1::int4, $2::text, $3::numeric, $4::timestamptz"
   let args = [
-    @moondb.Int(7),
-    @moondb.Text("bound"),
-    @moondb.Numeric("2.50"),
-    @moondb.Time("2026-11-03T19:40:35+09"),
+    @moondb.Value::Int(7),
+    @moondb.Value::Text("bound"),
+    @moondb.Value::Numeric("2.50"),
+    @moondb.Value::Time("2026-11-03T19:40:35+09"),
   ]
   assert_eq(
     assert_same_rows(

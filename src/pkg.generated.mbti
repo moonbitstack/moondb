@@ -2,500 +2,156 @@
 package "moonbitstack/moondb"
 
 import {
-  "moonbitlang/core/bigint",
-  "moonbitlang/core/debug",
-  "moonbitstack/mooncsv",
-  "moonbitstack/moondate",
-  "moonbitstack/moonnum",
-  "moonbitstack/moonnum/dec",
-  "moonbitstack/moonuuid",
-  "moonbitstack/moonward",
+  "moonbitstack/moondb/exec",
+  "moonbitstack/moondb/spec",
 }
 
 // Values
-pub fn classify_sqlstate(String) -> ErrorKind
+pub fn append_sql_comment(String, Array[(String, String)]) -> String
 
-pub let clickhouse_spec : DialectSpec
+pub fn classify_sqlstate(String) -> @spec.ErrorKind
 
-pub fn copy_decode_rows(StringView, columns? : Array[String], options? : CopyOptions) -> Array[Row] raise DbError
+pub let clickhouse_spec : @spec.DialectSpec
 
-pub fn copy_encode_rows(Array[String], ArrayView[Row], options? : CopyOptions) -> String raise DbError
+pub let cockroach_spec : @spec.DialectSpec
 
-pub fn drain(&Cursor) -> Array[Row] raise DbError
+pub fn copy_decode_rows(StringView, columns? : Array[String], options? : @exec.CopyOptions) -> Array[@spec.Row] raise @spec.DbError
 
-pub async fn drain_async(&AsyncCursor) -> Array[Row] raise DbError
+pub fn copy_encode_rows(Array[String], ArrayView[@spec.Row], options? : @exec.CopyOptions) -> String raise @spec.DbError
 
-pub let duckdb_spec : DialectSpec
+pub fn cursor_iter(&@spec.Cursor) -> Iter[@spec.Row]
 
-pub let mysql_spec : DialectSpec
+pub fn drain(&@spec.Cursor) -> Array[@spec.Row] raise @spec.DbError
 
-pub fn open(String) -> &Driver raise DbError
+pub async fn drain_async(&@spec.AsyncCursor) -> Array[@spec.Row] raise @spec.DbError
 
-pub async fn open_async(String) -> &AsyncDriver raise DbError
+pub let duckdb_spec : @spec.DialectSpec
 
-pub let postgres_spec : DialectSpec
+pub let mysql_spec : @spec.DialectSpec
 
-pub fn register_async_driver(String, async (String) -> &AsyncDriver raise DbError) -> Unit
+pub fn open(String) -> &@spec.Driver raise @spec.DbError
 
-pub fn register_driver(String, (String) -> &Driver raise DbError) -> Unit
+pub async fn open_async(String) -> &@spec.AsyncDriver raise @spec.DbError
 
-pub fn rewrite_named(String, Dialect) -> Named raise DbError
+pub let postgres_spec : @spec.DialectSpec
 
-pub let sqlite_spec : DialectSpec
+pub fn register_async_driver(String, async (String) -> &@spec.AsyncDriver raise @spec.DbError) -> Unit
 
-pub let sqlserver_spec : DialectSpec
+pub fn register_driver(String, (String) -> &@spec.Driver raise @spec.DbError) -> Unit
+
+pub fn rewrite_named(String, @spec.Dialect) -> @exec.Named raise @spec.DbError
+
+pub fn rewrite_named_spec(String, @spec.DialectSpec) -> @exec.Named raise @spec.DbError
+
+pub fn sanitize_comment_value(String) -> String
+
+pub let sqlite_spec : @spec.DialectSpec
+
+pub let sqlserver_spec : @spec.DialectSpec
+
+pub let tidb_spec : @spec.DialectSpec
 
 // Errors
-pub(all) suberror DbError {
-  ConnectError(String)
-  QueryError(String)
-  TypeError(String)
-  Closed
-  Server(ServerDetail)
-}
-pub fn DbError::code(Self) -> Int32?
-pub fn DbError::error_class(Self) -> @moonward.ErrorClass
-pub fn DbError::kind(Self) -> ErrorKind
-pub fn DbError::output(Self, &Logger) -> Unit
-pub fn DbError::sqlstate(Self) -> String?
-pub fn DbError::to_string(Self) -> String
-pub impl Show for DbError
-pub impl @moonward.ErrorClassified for DbError
 
 // Types and methods
-pub struct ArrayCursor {
-  rows : Array[Row]
-  mut pos : Int32
-}
-pub fn ArrayCursor::close(Self) -> Unit
-pub fn ArrayCursor::new(Array[Row]) -> Self
-pub fn ArrayCursor::next(Self) -> Row? raise DbError
-pub impl Cursor for ArrayCursor
-
-pub struct AsyncArrayCursor {
-  rows : Array[Row]
-  mut pos : Int32
-}
-pub async fn AsyncArrayCursor::close(Self) -> Unit
-pub fn AsyncArrayCursor::new(Array[Row]) -> Self
-pub async fn AsyncArrayCursor::next(Self) -> Row? raise DbError
-pub impl AsyncCursor for AsyncArrayCursor
-
-pub struct AsyncExecutor[T] {
-  inner : T
-}
-pub fn[T : AsyncDriver] AsyncExecutor::capabilities(Self[T]) -> Capabilities
-pub fn[T : AsyncDriver] AsyncExecutor::dialect(Self[T]) -> Dialect
-pub fn[T] AsyncExecutor::driver(Self[T]) -> T
-pub async fn[T : AsyncDriver] AsyncExecutor::execute(Self[T], String, Array[Value]) -> ExecResult raise DbError
-pub fn[T] AsyncExecutor::new(T) -> Self[T]
-pub async fn[T : AsyncDriver] AsyncExecutor::query(Self[T], String, Array[Value]) -> Array[Row] raise DbError
-pub async fn[T : AsyncDriver] AsyncExecutor::query_stream(Self[T], String, Array[Value]) -> &AsyncCursor raise DbError
-pub impl[T : AsyncDriver] AsyncQueryExecutor for AsyncExecutor[T]
-
-pub struct AsyncTxn[T] {
-  driver : T
-  mut depth : Int32
-}
-pub fn[T] AsyncTxn::depth(Self[T]) -> Int32
-pub fn[T] AsyncTxn::driver(Self[T]) -> T
-pub fn[T] AsyncTxn::new(T) -> Self[T]
-pub async fn[T : AsyncDriver] AsyncTxn::run(Self[T], async (Self[T]) -> Unit raise DbError) -> Unit raise DbError
-
-pub struct BufferedAsyncStmt[T] {
-  driver : T
-  text : String
-  mut params : Array[Value]
-  mut closed : Bool
-}
-pub fn[T] BufferedAsyncStmt::new(T, String) -> Self[T]
-
-pub struct BufferedStmt[T] {
-  driver : T
-  text : String
-  mut params : Array[Value]
-  mut closed : Bool
-}
-pub fn[T] BufferedStmt::new(T, String) -> Self[T]
-
-#derive(Eq)
-pub(all) struct Capabilities {
-  dialect : Dialect
-  prepared_statements : Bool
-  named_parameters : Bool
-  server_cursors : Bool
-  streaming_copy : Bool
-  notifications : Bool
-  transactions : Bool
-  savepoints : Bool
-  multiple_result_sets : Bool
-  unsigned_integers : Bool
-  returning : Bool
-}
-pub fn Capabilities::count(Self) -> Int32
-pub fn Capabilities::equal(Self, Self) -> Bool
-pub fn Capabilities::for_dialect(Dialect) -> Self
-pub fn Capabilities::is_for(Self, Dialect) -> Bool
-pub fn Capabilities::not_equal(Self, Self) -> Bool
-
-#derive(Eq, @debug.Debug)
-pub(all) enum CopyFormat {
-  Csv
-  Tsv
-}
-pub fn CopyFormat::equal(Self, Self) -> Bool
-pub fn CopyFormat::not_equal(Self, Self) -> Bool
-pub fn CopyFormat::to_repr(Self) -> @debug.Repr
-
-#derive(Eq, @debug.Debug)
-pub(all) struct CopyOptions {
-  format : CopyFormat
-  header : Bool
-  null_marker : String
-  quote : Byte
-  delimiter : Byte?
-}
-pub fn CopyOptions::csv(header? : Bool, null_marker? : String) -> Self
-pub fn CopyOptions::equal(Self, Self) -> Bool
-pub fn CopyOptions::not_equal(Self, Self) -> Bool
-pub fn CopyOptions::to_dialect(Self) -> @mooncsv.Dialect raise DbError
-pub fn CopyOptions::to_repr(Self) -> @debug.Repr
-pub fn CopyOptions::tsv(header? : Bool, null_marker? : String) -> Self
-
-type CopyStreamDecoder
-pub fn CopyStreamDecoder::columns(Self) -> Array[String]
-pub fn CopyStreamDecoder::finish(Self) -> Array[Row] raise DbError
-pub fn CopyStreamDecoder::new(columns? : Array[String], options? : CopyOptions) -> Self raise DbError
-pub fn CopyStreamDecoder::push(Self, BytesView) -> Array[Row] raise DbError
-
-#derive(Eq, @debug.Debug)
-pub(all) enum Dialect {
-  Sqlite
-  Postgres
-  Mysql
-  Clickhouse
-  Duckdb
-  Sqlserver
-}
-pub fn Dialect::equal(Self, Self) -> Bool
-pub fn Dialect::name(Self) -> String
-pub fn Dialect::not_equal(Self, Self) -> Bool
-pub fn Dialect::parse(String) -> Self?
-pub fn Dialect::placeholder(Self, Int32) -> String
-pub fn Dialect::spec(Self) -> DialectSpec
-pub fn Dialect::to_repr(Self) -> @debug.Repr
-
-#derive(Eq, @debug.Debug)
-pub(all) struct DialectSpec {
-  name : String
-  placeholder_style : PlaceholderStyle
-  ident_quote_open : String
-  ident_quote_close : String
-  supports_returning : Bool
-  supports_upsert : Bool
-  supports_transactions : Bool
-  supports_savepoints : Bool
-}
-pub fn DialectSpec::by_name(String) -> Self?
-pub fn DialectSpec::custom(String, placeholder_style? : PlaceholderStyle, ident_quote_open? : String, ident_quote_close? : String, supports_returning? : Bool, supports_upsert? : Bool, supports_transactions? : Bool, supports_savepoints? : Bool) -> Self
-pub fn DialectSpec::equal(Self, Self) -> Bool
-pub fn DialectSpec::not_equal(Self, Self) -> Bool
-pub fn DialectSpec::placeholder(Self, Int32) -> String
-pub fn DialectSpec::quote_ident(Self, String) -> String
-pub fn DialectSpec::to_repr(Self) -> @debug.Repr
-
-type DriverRegistry
-pub fn DriverRegistry::async_schemes(Self) -> Array[String]
-pub fn DriverRegistry::has_async(Self, String) -> Bool
-pub fn DriverRegistry::has_sync(Self, String) -> Bool
-pub fn DriverRegistry::new() -> Self
-pub async fn DriverRegistry::open_async(Self, String) -> &AsyncDriver raise DbError
-pub fn DriverRegistry::open_sync(Self, String) -> &Driver raise DbError
-pub fn DriverRegistry::register_async(Self, String, async (String) -> &AsyncDriver raise DbError) -> Unit
-pub fn DriverRegistry::register_sync(Self, String, (String) -> &Driver raise DbError) -> Unit
-pub fn DriverRegistry::sync_schemes(Self) -> Array[String]
-
-#derive(Eq, @debug.Debug)
-pub(all) enum ErrorKind {
-  Interface
-  Database
-  Data
-  Operational
-  Integrity
-  Programming
-  Internal
-  NotSupported
-}
-pub fn ErrorKind::equal(Self, Self) -> Bool
-pub fn ErrorKind::not_equal(Self, Self) -> Bool
-pub fn ErrorKind::to_repr(Self) -> @debug.Repr
-pub fn ErrorKind::to_string(Self) -> String
-
-#derive(Eq)
-pub(all) struct ExecResult {
-  rows_affected : Int64
-  last_insert_id : Int64
-}
-pub fn ExecResult::equal(Self, Self) -> Bool
-pub fn ExecResult::not_equal(Self, Self) -> Bool
-
-pub struct Executor[T] {
-  inner : T
-}
-pub fn[T : Driver] Executor::capabilities(Self[T]) -> Capabilities
-pub fn[T : Driver] Executor::dialect(Self[T]) -> Dialect
-pub fn[T] Executor::driver(Self[T]) -> T
-pub fn[T : Driver] Executor::execute(Self[T], String, Array[Value]) -> ExecResult raise DbError
-pub fn[T] Executor::new(T) -> Self[T]
-pub fn[T : Driver] Executor::query(Self[T], String, Array[Value]) -> Array[Row] raise DbError
-pub fn[T : Driver] Executor::query_stream(Self[T], String, Array[Value]) -> &Cursor raise DbError
-pub impl[T : Driver] QueryExecutor for Executor[T]
-
-pub struct MockDriver {
-  mut rows : Array[Row]
-  mut next_id : Int64
-  savepoints : Array[Int32]
-  named_savepoints : Array[(String, Int32)]
-  mut closed : Bool
-}
-pub fn MockDriver::begin(Self) -> Unit raise DbError
-pub fn MockDriver::capabilities(Self) -> Capabilities
-pub fn MockDriver::close(Self) -> Unit
-pub fn MockDriver::commit(Self) -> Unit raise DbError
-pub fn MockDriver::dialect(Self) -> Dialect
-pub fn MockDriver::execute(Self, String, Array[Value]) -> ExecResult raise DbError
-pub fn MockDriver::in_transaction(Self) -> Bool
-pub fn MockDriver::is_closed(Self) -> Bool
-pub fn MockDriver::new() -> Self
-pub fn MockDriver::ping(Self) -> Bool
-pub fn MockDriver::prepare(Self, String) -> &Stmt raise DbError
-pub fn MockDriver::query(Self, String, Array[Value]) -> Array[Row] raise DbError
-pub fn MockDriver::query_stream(Self, String, Array[Value]) -> &Cursor raise DbError
-pub fn MockDriver::rollback(Self) -> Unit raise DbError
-pub fn MockDriver::row_count(Self) -> Int32
-pub impl Driver for MockDriver
-
-pub(all) struct Named {
-  sql : String
-  slots : Array[String]
-}
-pub fn Named::arity(Self) -> Int32
-pub fn Named::bind(Self, Map[String, Value]) -> Array[Value] raise DbError
-pub fn Named::is_named(Self) -> Bool
-pub fn Named::names(Self) -> Array[String]
-
-#derive(Eq, @debug.Debug)
-pub(all) enum PlaceholderStyle {
-  Question
-  Dollar
-  AtP
-  Colon
-  Custom(String)
-}
-pub fn PlaceholderStyle::equal(Self, Self) -> Bool
-pub fn PlaceholderStyle::not_equal(Self, Self) -> Bool
-pub fn PlaceholderStyle::to_repr(Self) -> @debug.Repr
-
-#derive(Eq, @debug.Debug)
-pub(all) struct Row {
-  columns : Array[String]
-  values : Array[Value]
-}
-pub fn Row::array(Self, Int32) -> Array[Value] raise DbError
-pub fn Row::array_by(Self, String) -> Array[Value] raise DbError
-pub fn Row::blob(Self, Int32) -> Bytes raise DbError
-pub fn Row::blob_by(Self, String) -> Bytes raise DbError
-pub fn Row::bool(Self, Int32) -> Bool raise DbError
-pub fn Row::bool_by(Self, String) -> Bool raise DbError
-pub fn Row::by_name(Self, String) -> Value?
-pub fn Row::double(Self, Int32) -> Double raise DbError
-pub fn Row::double_by(Self, String) -> Double raise DbError
-pub fn Row::equal(Self, Self) -> Bool
-pub fn Row::get(Self, Int32) -> Value raise DbError
-pub fn Row::index_of(Self, String) -> Int32 raise DbError
-pub fn Row::int(Self, Int32) -> Int32 raise DbError
-pub fn Row::int64(Self, Int32) -> Int64 raise DbError
-pub fn Row::int64_by(Self, String) -> Int64 raise DbError
-pub fn Row::int_by(Self, String) -> Int32 raise DbError
-pub fn Row::is_null(Self, Int32) -> Bool raise DbError
-pub fn Row::is_null_by(Self, String) -> Bool raise DbError
-pub fn Row::json(Self, Int32) -> String raise DbError
-pub fn Row::json_by(Self, String) -> String raise DbError
-pub fn Row::not_equal(Self, Self) -> Bool
-pub fn Row::numeric(Self, Int32) -> String raise DbError
-pub fn Row::numeric_by(Self, String) -> String raise DbError
-pub fn[T : FromValue] Row::read(Self, Int32) -> T raise DbError
-pub fn[T : FromValue] Row::read_by(Self, String) -> T raise DbError
-pub fn Row::text(Self, Int32) -> String raise DbError
-pub fn Row::text_by(Self, String) -> String raise DbError
-pub fn Row::time(Self, Int32) -> String raise DbError
-pub fn Row::time_by(Self, String) -> String raise DbError
-pub fn Row::to_repr(Self) -> @debug.Repr
-pub fn Row::uuid(Self, Int32) -> Bytes raise DbError
-pub fn Row::uuid_by(Self, String) -> Bytes raise DbError
-pub fn Row::width(Self) -> Int32
-
-pub(all) struct ServerDetail {
-  kind : ErrorKind
-  sqlstate : String?
-  code : Int32?
-  message : String
-  detail : String?
-  hint : String?
-  severity : String?
-}
-
-pub struct Txn[T] {
-  driver : T
-  mut depth : Int32
-}
-pub fn[T] Txn::depth(Self[T]) -> Int32
-pub fn[T] Txn::driver(Self[T]) -> T
-pub fn[T] Txn::is_open(Self[T]) -> Bool
-pub fn[T] Txn::new(T) -> Self[T]
-pub fn[T : Driver] Txn::run(Self[T], (Self[T]) -> Unit raise DbError) -> Unit raise DbError
-
-#derive(Eq, @debug.Debug)
-pub(all) enum Value {
-  Null
-  Bool(Bool)
-  Int(Int32)
-  Int64(Int64)
-  Double(Double)
-  Text(String)
-  Blob(Bytes)
-  Time(String)
-  Numeric(String)
-  Uuid(Bytes)
-  Json(String)
-  Array(Array[Value])
-}
-pub fn Value::equal(Self, Self) -> Bool
-pub fn Value::from_value(Self) -> Self raise DbError
-pub fn Value::is_null(Self) -> Bool
-pub fn Value::json_text(Self) -> String
-pub fn Value::kind(Self) -> String
-pub fn Value::not_equal(Self, Self) -> Bool
-pub fn Value::output(Self, &Logger) -> Unit
-pub fn Value::to_repr(Self) -> @debug.Repr
-pub fn Value::to_string(Self) -> String
-pub fn Value::to_value(Self) -> Self
-pub impl Show for Value
-pub impl FromValue for Value
-pub impl ToValue for Value
 
 // Type aliases
+pub using @spec {type AccessMode}
+
+pub using @spec {type ArrayCursor}
+
+pub using @spec {type AsyncArrayCursor}
+
+pub using @exec {type AsyncExecutor}
+
+pub using @exec {type AsyncSavepoint}
+
+pub using @exec {type AsyncTxn}
+
+pub using @spec {type BufferedAsyncStmt}
+
+pub using @spec {type BufferedStmt}
+
+pub using @spec {type Capabilities}
+
+pub using @exec {type ConnLimits}
+
+pub using @exec {type CopyFormat}
+
+pub using @exec {type CopyOptions}
+
+pub using @exec {type CopyStreamDecoder}
+
+pub using @spec {type CursorConfig}
+
+pub using @spec {type DbError}
+
+pub using @spec {type Dialect}
+
+pub using @spec {type DialectSpec}
+
+pub using @exec {type DriverRegistry}
+
+pub using @spec {type ErrorKind}
+
+pub using @spec {type ExecResult}
+
+pub using @exec {type Executor}
+
+pub using @spec {type IsolationLevel}
+
+pub using @exec {type MockBulkIngest}
+
+pub using @exec {type MockDriver}
+
+pub using @exec {type Named}
+
+pub using @exec {type NoopObserver}
+
+pub using @spec {type PlaceholderStyle}
+
+pub using @exec {type PoolConfig}
+
+pub using @spec {type Row}
+
+pub using @exec {type Savepoint}
+
+pub using @spec {type ServerDetail}
+
+pub using @exec {type StmtCache}
+
+pub using @spec {type TxOptions}
+
+pub using @exec {type Txn}
+
+pub using @spec {type Value}
+
+pub using @spec {trait AsyncArrowSource}
+
+pub using @spec {trait AsyncBulkIngest}
+
+pub using @spec {trait AsyncCursor}
+
+pub using @spec {trait AsyncDriver}
+
+pub using @exec {trait AsyncQueryExecutor}
+
+pub using @spec {trait AsyncStmt}
+
+pub using @spec {trait BulkIngest}
+
+pub using @spec {trait Cursor}
+
+pub using @spec {trait Driver}
+
+pub using @spec {trait FromValue}
+
+pub using @exec {trait Observer}
+
+pub using @exec {trait QueryExecutor}
+
+pub using @spec {trait Stmt}
+
+pub using @spec {trait ToValue}
 
 // Traits
-pub(open) trait AsyncCursor {
-  async fn next(Self) -> Row? raise DbError
-  async fn close(Self) -> Unit
-}
-
-pub(open) trait AsyncDriver {
-  async fn execute(Self, String, Array[Value]) -> ExecResult raise DbError
-  async fn query(Self, String, Array[Value]) -> Array[Row] raise DbError
-  async fn query_stream(Self, String, Array[Value]) -> &AsyncCursor raise DbError = _
-  async fn begin(Self) -> Unit raise DbError
-  async fn commit(Self) -> Unit raise DbError
-  async fn rollback(Self) -> Unit raise DbError
-  async fn close(Self) -> Unit
-  async fn ping(Self) -> Bool = _
-  async fn prepare(Self, String) -> &AsyncStmt raise DbError = _
-  fn dialect(Self) -> Dialect = _
-  fn capabilities(Self) -> Capabilities = _
-}
-
-pub(open) trait AsyncQueryExecutor {
-  async fn execute(Self, String, Array[Value]) -> ExecResult raise DbError
-  async fn query(Self, String, Array[Value]) -> Array[Row] raise DbError
-  async fn query_stream(Self, String, Array[Value]) -> &AsyncCursor raise DbError
-  fn dialect(Self) -> Dialect
-  fn capabilities(Self) -> Capabilities
-}
-
-pub(open) trait AsyncStmt {
-  async fn bind(Self, Array[Value]) -> Unit raise DbError
-  async fn execute(Self) -> ExecResult raise DbError
-  async fn query(Self) -> Array[Row] raise DbError
-  async fn query_stream(Self) -> &AsyncCursor raise DbError = _
-  async fn close(Self) -> Unit
-  fn sql(Self) -> String
-  fn params(Self) -> Array[String]
-  async fn bind_named(Self, Map[String, Value]) -> Unit raise DbError = _
-}
-
-pub(open) trait Cursor {
-  fn next(Self) -> Row? raise DbError
-  fn close(Self) -> Unit
-}
-
-pub(open) trait Driver {
-  fn execute(Self, String, Array[Value]) -> ExecResult raise DbError
-  fn query(Self, String, Array[Value]) -> Array[Row] raise DbError
-  fn query_stream(Self, String, Array[Value]) -> &Cursor raise DbError = _
-  fn begin(Self) -> Unit raise DbError
-  fn commit(Self) -> Unit raise DbError
-  fn rollback(Self) -> Unit raise DbError
-  fn close(Self) -> Unit
-  fn ping(Self) -> Bool = _
-  fn prepare(Self, String) -> &Stmt raise DbError = _
-  fn dialect(Self) -> Dialect = _
-  fn capabilities(Self) -> Capabilities = _
-}
-
-pub(open) trait FromValue {
-  fn from_value(Value) -> Self raise DbError
-}
-pub impl FromValue for Bool
-pub impl FromValue for Int32
-pub impl FromValue for Int64
-pub impl FromValue for Double
-pub impl FromValue for String
-pub impl[T : FromValue] FromValue for T?
-pub impl FromValue for Bytes
-pub impl FromValue for @bigint.BigInt
-pub impl FromValue for Array[Value]
-pub impl FromValue for @moondate.Date
-pub impl FromValue for @moondate.Moment
-pub impl FromValue for @moondate.Span
-pub impl FromValue for @dec.Dec
-pub impl FromValue for @moonuuid.Uuid
-
-pub(open) trait QueryExecutor {
-  fn execute(Self, String, Array[Value]) -> ExecResult raise DbError
-  fn query(Self, String, Array[Value]) -> Array[Row] raise DbError
-  fn query_stream(Self, String, Array[Value]) -> &Cursor raise DbError
-  fn dialect(Self) -> Dialect
-  fn capabilities(Self) -> Capabilities
-}
-
-pub(open) trait Stmt {
-  fn bind(Self, Array[Value]) -> Unit raise DbError
-  fn execute(Self) -> ExecResult raise DbError
-  fn query(Self) -> Array[Row] raise DbError
-  fn query_stream(Self) -> &Cursor raise DbError = _
-  fn close(Self) -> Unit
-  fn sql(Self) -> String
-  fn params(Self) -> Array[String]
-  fn bind_named(Self, Map[String, Value]) -> Unit raise DbError = _
-}
-
-pub(open) trait ToValue {
-  fn to_value(Self) -> Value
-}
-pub impl ToValue for Bool
-pub impl ToValue for Int32
-pub impl ToValue for Int64
-pub impl ToValue for Double
-pub impl ToValue for String
-pub impl[T : ToValue] ToValue for T?
-pub impl ToValue for Bytes
-pub impl ToValue for @bigint.BigInt
-pub impl ToValue for Array[Value]
-pub impl ToValue for @moondate.Date
-pub impl ToValue for @moondate.Moment
-pub impl ToValue for @moondate.Span
-pub impl ToValue for @moonnum.Fixed
-pub impl ToValue for @dec.Dec
-pub impl ToValue for @moonuuid.Uuid

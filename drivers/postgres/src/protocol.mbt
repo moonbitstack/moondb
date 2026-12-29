@@ -156,13 +156,19 @@ pub fn build_parse_named(name : String, sql : String) -> Bytes {
 }
 
 ///|
-/// Close ('C') for a named prepared statement: the server frees it and answers
-/// `CloseComplete`. A `Sync` follows so the message reaches a ready state on its own.
-pub fn build_close_statement(name : String) -> Bytes {
+/// Close ('C') message for a named prepared statement (without trailing `Sync`).
+pub fn build_close_statement_msg(name : String) -> Bytes {
   let w = MsgWriter::new()
   w.byte(b'S')
   w.cstring(name)
-  concat_bytes(frame(b'C', w.to_bytes()), build_sync())
+  frame(b'C', w.to_bytes())
+}
+
+///|
+/// Close ('C') for a named prepared statement: the server frees it and answers
+/// `CloseComplete`. A `Sync` follows so the message reaches a ready state on its own.
+pub fn build_close_statement(name : String) -> Bytes {
+  concat_bytes(build_close_statement_msg(name), build_sync())
 }
 
 ///|

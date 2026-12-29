@@ -196,7 +196,7 @@ test "a nested body that fails keeps the outer work" {
     |> ignore
     (try {
       tx.run(fn(_tx) raise @moondb.DbError {
-        raise @moondb.QueryError("inner failed")
+        raise @moondb.DbError::QueryError("inner failed")
       })
     } catch {
       _ => ()

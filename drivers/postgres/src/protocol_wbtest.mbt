@@ -71,7 +71,7 @@ test "simple Query framing: tag 'Q' + length + NUL-terminated sql" {
 ///|
 test "Parse/Bind/Execute/Sync tags are well-formed" {
   assert_eq(build_parse("SELECT $1")[0].to_int(), 0x50) // 'P'
-  assert_eq(build_bind([@moondb.Int(1)])[0].to_int(), 0x42) // 'B'
+  assert_eq(build_bind([@moondb.Value::Int(1)])[0].to_int(), 0x42) // 'B'
   assert_eq(build_execute()[0].to_int(), 0x45) // 'E'
   let sync = build_sync()
   assert_eq(sync[0].to_int(), 0x53) // 'S'

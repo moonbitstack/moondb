@@ -48,11 +48,11 @@ test "the probe table is created in the dialect's own type names" {
 test "the probe row carries one value per column, in column order" {
   let values = probe_values(7)
   assert_eq(values.length(), 7)
-  assert_eq(values[0] == @moondb.Int(7), true)
-  assert_eq(values[1] == @moondb.Int64(9000000000L), true)
-  assert_eq(values[2] == @moondb.Text("Nova"), true)
-  assert_eq(values[3] == @moondb.Double(1.5), true)
-  assert_eq(values[4] == @moondb.Blob(b"\x00\x01\xfe"), true)
-  assert_eq(values[5] == @moondb.Bool(true), true)
-  assert_eq(values[6] == @moondb.Null, true)
+  assert_eq(values[0] == @moondb.Value::Int(7), true)
+  assert_eq(values[1] == @moondb.Value::Int64(9000000000L), true)
+  assert_eq(values[2] == @moondb.Value::Text("Nova"), true)
+  assert_eq(values[3] == @moondb.Value::Double(1.5), true)
+  assert_eq(values[4] == @moondb.Value::Blob(b"\x00\x01\xfe"), true)
+  assert_eq(values[5] == @moondb.Value::Bool(true), true)
+  assert_eq(values[6] == @moondb.Value::Null, true)
 }

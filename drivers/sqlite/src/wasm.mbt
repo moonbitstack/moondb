@@ -23,6 +23,9 @@
 pub struct SqliteDriver {
   handle : Int64
   mut closed : Bool
+  stmt_cache : @moondb.StmtCache[SqliteStmt]
+  mut read_only_tx : Bool
+  mut next_sp : Int32
 }
 
 ///|
@@ -38,7 +41,7 @@ async fn start_engine() -> Unit raise @moondb.DbError {
   js_install() |> ignore
   try js_boot().wait() |> ignore catch {
     e =>
-      raise @moondb.ConnectError(
+      raise @moondb.DbError::ConnectError(
         "the SQLite wasm engine did not start: " + e.to_string(),
       )
   }
@@ -50,23 +53,39 @@ async fn start_engine() -> Unit raise @moondb.DbError {
 /// one mounted.
 pub async fn SqliteDriver::open(
   path : String,
+  config? : SqliteConfig,
 ) -> SqliteDriver raise @moondb.DbError {
   guard js_installed_and_present() else {
-    raise @moondb.ConnectError(
+    raise @moondb.DbError::ConnectError(
       "no SQLite wasm build found: run scripts/fetch_engine.sh, or point MOONSQLITE_ENGINE at the directory holding sqlite3.wasm",
     )
   }
   start_engine()
   let h = ffi_open(@utf8.encode(path))
   if h == 0L {
-    raise @moondb.ConnectError("cannot open database: " + path)
+    raise @moondb.DbError::ConnectError("cannot open database: " + path)
   }
-  { handle: h, closed: false, }
+  let cap = match config {
+    Some(c) => c.stmt_cache_capacity
+    None => 64
+  }
+  let drv : SqliteDriver = {
+    handle: h,
+    closed: false,
+    stmt_cache: @moondb.StmtCache::new(capacity=cap),
+    read_only_tx: false,
+    next_sp: 0,
+  }
+  match config {
+    Some(c) => drv.apply_config(c)
+    None => ()
+  }
+  drv
 }
 
 ///|
-/// Whether `close` has been called. Once closed, every statement raises `@moondb.Closed`
-/// rather than touching the freed `sqlite3*`.
+/// Whether `close` has been called. Once closed, every statement raises
+/// `@moondb.DbError::Closed` rather than touching the freed `sqlite3*`.
 pub fn SqliteDriver::is_closed(self : SqliteDriver) -> Bool {
   self.closed
 }
@@ -75,7 +94,7 @@ pub fn SqliteDriver::is_closed(self : SqliteDriver) -> Bool {
 /// Raise `Closed` if the connection has been closed.
 fn SqliteDriver::ensure_open(self : SqliteDriver) -> Unit raise @moondb.DbError {
   if self.closed {
-    raise @moondb.Closed
+    raise @moondb.DbError::Closed
   }
 }
 
@@ -207,20 +226,48 @@ pub impl @moondb.Driver for SqliteDriver with fn begin(self) {
 }
 
 ///|
+pub impl @moondb.Driver for SqliteDriver with fn begin_with(self, opts) {
+  self.ensure_open()
+  match opts.isolation {
+    Some(@moondb.IsolationLevel::ReadUncommitted) =>
+      self.run_txn("PRAGMA read_uncommitted = ON")
+    Some(_) => self.run_txn("PRAGMA read_uncommitted = OFF")
+    None => ()
+  }
+  match opts.access {
+    @moondb.AccessMode::ReadOnly => {
+      self.run_txn("PRAGMA query_only = ON")
+      self.read_only_tx = true
+    }
+    @moondb.AccessMode::ReadWrite => self.read_only_tx = false
+  }
+  self.run_txn("BEGIN")
+}
+
+///|
 pub impl @moondb.Driver for SqliteDriver with fn commit(self) {
   self.run_txn("COMMIT")
+  if self.read_only_tx {
+    self.read_only_tx = false
+    self.run_txn("PRAGMA query_only = OFF")
+  }
 }
 
 ///|
 pub impl @moondb.Driver for SqliteDriver with fn rollback(self) {
   self.run_txn("ROLLBACK")
+  if self.read_only_tx {
+    self.read_only_tx = false
+    self.run_txn("PRAGMA query_only = OFF")
+  }
 }
 
 ///|
 pub impl @moondb.Driver for SqliteDriver with fn close(self) {
-  // Best-effort and idempotent: free the sqlite3* exactly once, then mark closed so later
-  // statements raise Closed.
+  // Best-effort and idempotent: finalise cached statements and free the sqlite3*
+  // exactly once, then mark closed so later statements raise Closed.
   if !self.closed {
+    self.clear_stmt_cache()
     ffi_close(self.handle) |> ignore
     self.closed = true
   }
@@ -232,6 +279,11 @@ pub impl @moondb.Driver for SqliteDriver with fn dialect(_self) {
 }
 
 ///|
+pub impl @moondb.Driver for SqliteDriver with fn spec(_self) {
+  @moondb.sqlite_spec
+}
+
+///|
 pub impl @moondb.Driver for SqliteDriver with fn prepare(self, sql) {
   self.prepare_stmt(sql)
 }
@@ -240,6 +292,7 @@ pub impl @moondb.Driver for SqliteDriver with fn prepare(self, sql) {
 pub extend SqliteDriver with @moondb.Driver::{
   execute,
   begin,
+  begin_with,
   ping,
   close,
   query_stream,
@@ -247,153 +300,10 @@ pub extend SqliteDriver with @moondb.Driver::{
   query,
   rollback,
   dialect,
+  spec,
   prepare,
   capabilities,
 }
 
 ///|
 pub extend SqliteCursor with @moondb.Cursor::{close, next}
-
-///|
-/// A statement the engine compiles once and runs many times — the same handle discipline as
-/// the native [`SqliteStmt`](stmt.mbt): `bind` resets and rebinds, `close` finalises.
-pub struct SqliteStmt {
-  driver : SqliteDriver
-  st : Int64
-  text : String
-  slots : Array[String]
-  cols : Array[String]
-  mut closed : Bool
-}
-
-///|
-/// Compile `sql` into a reusable statement.
-pub fn SqliteDriver::prepare_stmt(
-  self : SqliteDriver,
-  sql : String,
-) -> SqliteStmt raise @moondb.DbError {
-  self.ensure_open()
-  let named = @moondb.rewrite_named(sql, @moondb.Dialect::Sqlite)
-  let st = ffi_prepare(self.handle, @utf8.encode(named.sql))
-  if st == 0L {
-    raise_sqlite(self.handle)
-  }
-  { driver: self, st, text: sql, slots: named.slots, cols: [], closed: false, }
-}
-
-///|
-fn SqliteStmt::ensure_open(self : SqliteStmt) -> Unit raise @moondb.DbError {
-  if self.closed {
-    raise @moondb.Closed
-  }
-}
-
-///|
-impl @moondb.Stmt for SqliteStmt with fn bind(self, params) raise @moondb.DbError {
-  self.ensure_open()
-  ffi_reset(self.st) |> ignore
-  ffi_clear_bindings(self.st) |> ignore
-  bind_params(self.st, params)
-}
-
-///|
-impl @moondb.Stmt for SqliteStmt with fn execute(self) raise @moondb.DbError {
-  self.ensure_open()
-  let rc = ffi_step(self.st)
-  ffi_reset(self.st) |> ignore
-  if rc != sqlite_done && rc != sqlite_row {
-    raise_sqlite(self.driver.handle)
-  }
-  {
-    rows_affected: ffi_changes(self.driver.handle).to_int64(),
-    last_insert_id: ffi_last_id(self.driver.handle),
-  }
-}
-
-///|
-impl @moondb.Stmt for SqliteStmt with fn query(self) raise @moondb.DbError {
-  self.ensure_open()
-  ffi_reset(self.st) |> ignore
-  let ncol = ffi_col_count(self.st)
-  let cols = column_names(self.st)
-  let rows : Array[@moondb.Row] = []
-  let mut term = sqlite_done
-  for ;; {
-    let rc = ffi_step(self.st)
-    if rc != sqlite_row {
-      term = rc
-      break
-    }
-    rows.push({ columns: cols, values: read_row(self.st, ncol), })
-  }
-  ffi_reset(self.st) |> ignore
-  if term != sqlite_done {
-    raise_sqlite(self.driver.handle)
-  }
-  rows
-}
-
-///|
-impl @moondb.Stmt for SqliteStmt with fn query_stream(self) raise @moondb.DbError {
-  self.ensure_open()
-  ffi_reset(self.st) |> ignore
-  let ncol = ffi_col_count(self.st)
-  let cols = column_names(self.st)
-  SqliteStmtCursor::{ stmt: self, cols, ncol, done: false, }
-}
-
-///|
-impl @moondb.Stmt for SqliteStmt with fn close(self) {
-  if !self.closed {
-    ffi_finalize(self.st) |> ignore
-    self.closed = true
-  }
-}
-
-///|
-impl @moondb.Stmt for SqliteStmt with fn sql(self) {
-  self.text
-}
-
-///|
-impl @moondb.Stmt for SqliteStmt with fn params(self) {
-  self.slots
-}
-
-///|
-/// A cursor over a [`SqliteStmt`]'s result. Unlike the one-shot [`SqliteCursor`], it
-/// resets rather than finalises, so the handle stays reusable.
-struct SqliteStmtCursor {
-  stmt : SqliteStmt
-  cols : Array[String]
-  ncol : Int32
-  mut done : Bool
-}
-
-///|
-pub impl @moondb.Cursor for SqliteStmtCursor with fn next(self) raise @moondb.DbError {
-  if self.done {
-    return None
-  }
-  let rc = ffi_step(self.stmt.st)
-  if rc != sqlite_row {
-    self.done = true
-    ffi_reset(self.stmt.st) |> ignore
-    if rc != sqlite_done {
-      raise_sqlite(self.stmt.driver.handle)
-    }
-    return None
-  }
-  Some({ columns: self.cols, values: read_row(self.stmt.st, self.ncol), })
-}
-
-///|
-pub impl @moondb.Cursor for SqliteStmtCursor with fn close(self) {
-  if !self.done {
-    self.done = true
-    ffi_reset(self.stmt.st) |> ignore
-  }
-}
-
-///|
-pub extend SqliteStmtCursor with @moondb.Cursor::{close, next}

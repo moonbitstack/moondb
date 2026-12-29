@@ -174,7 +174,7 @@ async test "apool: acquire_timeout_ms fails when no permit arrives in time" {
     pool.acquire() |> ignore
     "acquired"
   } catch {
-    @moondb.QueryError(message) =>
+    @moondb.DbError::QueryError(message) =>
       if message.contains("wait timed out") {
         "timed out"
       } else {
@@ -213,7 +213,7 @@ async test "apool: reset runs on return and a raising reset closes the connectio
   let (pool, ledger) = fake_pool(max_size=1, reset=(conn, ledger) => {
     ledger.resets = ledger.resets + 1
     if conn.id == 1 {
-      raise @moondb.QueryError("session is dirty")
+      raise @moondb.DbError::QueryError("session is dirty")
     }
   })
   let a = pool.acquire()
@@ -275,7 +275,7 @@ async test "apool: close_all closes idle connections and refuses new acquires" {
     pool.acquire() |> ignore
     false
   } catch {
-    @moondb.Closed => true
+    @moondb.DbError::Closed => true
     _ => false
   }
   assert_eq(refused, true)
@@ -285,10 +285,12 @@ async test "apool: close_all closes idle connections and refuses new acquires" {
 async test "apool: with_conn releases the connection when the body raises" {
   let (pool, ledger) = fake_pool(max_size=1)
   let raised = try {
-    let _ : Unit = pool.with_conn(_conn => raise @moondb.QueryError("boom"))
+    let _ : Unit = pool.with_conn(_conn => {
+      raise @moondb.DbError::QueryError("boom")
+    })
     false
   } catch {
-    @moondb.QueryError(_) => true
+    @moondb.DbError::QueryError(_) => true
     _ => false
   }
   assert_eq(raised, true)

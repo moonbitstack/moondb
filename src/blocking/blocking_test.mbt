@@ -6,8 +6,8 @@ async test "the bridge runs the wrapped driver's statements" {
   let inner = @moondb.MockDriver::new()
   let db = @blocking.Blocking::new(inner)
   let result = db.execute("INSERT INTO hero VALUES (?, ?)", [
-    @moondb.Int(1),
-    @moondb.Text("Nova"),
+    @moondb.Value::Int(1),
+    @moondb.Value::Text("Nova"),
   ])
   assert_eq(result.rows_affected, 1)
   assert_eq(inner.row_count(), 1)
@@ -20,13 +20,13 @@ async test "the bridge runs the wrapped driver's statements" {
 async test "the transaction bracket reaches the wrapped driver" {
   let inner = @moondb.MockDriver::new()
   let db = @blocking.Blocking::new(inner)
-  db.execute("INSERT INTO hero VALUES (?)", [@moondb.Int(1)]) |> ignore
+  db.execute("INSERT INTO hero VALUES (?)", [@moondb.Value::Int(1)]) |> ignore
   db.begin()
-  db.execute("INSERT INTO hero VALUES (?)", [@moondb.Int(2)]) |> ignore
+  db.execute("INSERT INTO hero VALUES (?)", [@moondb.Value::Int(2)]) |> ignore
   db.rollback()
   assert_eq(inner.row_count(), 1)
   db.begin()
-  db.execute("INSERT INTO hero VALUES (?)", [@moondb.Int(3)]) |> ignore
+  db.execute("INSERT INTO hero VALUES (?)", [@moondb.Value::Int(3)]) |> ignore
   db.commit()
   assert_eq(inner.row_count(), 2)
 }
@@ -45,7 +45,7 @@ async test "the bridge reports the wrapped dialect, not the seam's default" {
 async test "every base operation is delegated exactly once" {
   let driver = ProbeDriver::new(@moondb.Dialect::Mysql)
   let db = @blocking.Blocking::new(driver)
-  db.execute("INSERT INTO hero VALUES (?)", [@moondb.Int(1)]) |> ignore
+  db.execute("INSERT INTO hero VALUES (?)", [@moondb.Value::Int(1)]) |> ignore
   db.query("SELECT 1", []) |> ignore
   db.begin()
   db.commit()
@@ -78,6 +78,6 @@ async test "inner hands back the driver the bridge wraps" {
   let inner = @moondb.MockDriver::new()
   let db = @blocking.Blocking::new(inner)
   let same = db.inner()
-  same.execute("INSERT INTO hero VALUES (?)", [@moondb.Int(1)]) |> ignore
+  same.execute("INSERT INTO hero VALUES (?)", [@moondb.Value::Int(1)]) |> ignore
   assert_eq(inner.row_count(), 1)
 }

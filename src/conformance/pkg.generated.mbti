@@ -3,13 +3,13 @@ package "moonbitstack/moondb/conformance"
 
 import {
   "moonbitlang/core/debug",
-  "moonbitstack/moondb",
+  "moonbitstack/moondb/spec",
 }
 
 // Values
-pub async fn check(&@moondb.AsyncDriver, table? : String) -> Report
+pub async fn check(&@spec.AsyncDriver, table? : String) -> Report
 
-pub async fn[T : @moondb.Driver] check_blocking(T, table? : String) -> Report
+pub async fn[T : @spec.Driver] check_blocking(T, table? : String) -> Report
 
 // Errors
 

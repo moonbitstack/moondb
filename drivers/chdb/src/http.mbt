@@ -49,17 +49,17 @@ async fn post(
   body : Bytes,
 ) -> Response raise @moondb.DbError {
   let addr = @socket.Addr::resolve(host, port~) catch {
-    e => raise @moondb.ConnectError("resolve \{host}: \{e}")
+    e => raise @moondb.DbError::ConnectError("resolve \{host}: \{e}")
   }
   let tcp = @socket.Tcp::connect(addr) catch {
-    e => raise @moondb.ConnectError("connect \{host}:\{port}: \{e}")
+    e => raise @moondb.DbError::ConnectError("connect \{host}:\{port}: \{e}")
   }
   let request = build_request(host, port, path, headers, body)
   // A request that does not finish must not leak its socket: MoonBit has no finalizer,
   // and the interface opens one connection per statement.
   errdefer tcp.close()
   (tcp : &@io.Writer).write(request) catch {
-    e => raise @moondb.ConnectError("write request: \{e}")
+    e => raise @moondb.DbError::ConnectError("write request: \{e}")
   }
   let response = read_response(tcp)
   tcp.close()
@@ -104,19 +104,19 @@ fn build_request(
 /// The status line, the headers, and the body in whichever framing the server chose.
 async fn read_response(reader : &@io.Reader) -> Response raise @moondb.DbError {
   let status_line = reader.read_until("\r\n") catch {
-    e => raise @moondb.ConnectError("read status line: \{e}")
+    e => raise @moondb.DbError::ConnectError("read status line: \{e}")
   }
   let status = match status_line {
     Some(line) => parse_status(line)
     None => 0
   }
   if status == 0 {
-    raise @moondb.ConnectError("malformed HTTP status line")
+    raise @moondb.DbError::ConnectError("malformed HTTP status line")
   }
   let headers : Array[(String, String)] = []
   for ;; {
     let line = reader.read_until("\r\n") catch {
-      e => raise @moondb.ConnectError("read header: \{e}")
+      e => raise @moondb.DbError::ConnectError("read header: \{e}")
     }
     match line {
       None => break
@@ -189,7 +189,7 @@ async fn read_body(
             return b""
           }
           return reader.read_exactly(len) catch {
-            e => raise @moondb.ConnectError("read body: \{e}")
+            e => raise @moondb.DbError::ConnectError("read body: \{e}")
           }
         }
         None => ()
@@ -200,7 +200,7 @@ async fn read_body(
   let buf = Buffer()
   for ;; {
     let chunk = reader.read_some() catch {
-      e => raise @moondb.ConnectError("read body: \{e}")
+      e => raise @moondb.DbError::ConnectError("read body: \{e}")
     }
     match chunk {
       Some(bytes) => buf.write_bytesview(bytes)
@@ -216,7 +216,7 @@ async fn read_chunked(reader : &@io.Reader) -> Bytes raise @moondb.DbError {
   let buf = Buffer()
   for ;; {
     let size_line = reader.read_until("\r\n") catch {
-      e => raise @moondb.ConnectError("read chunk size: \{e}")
+      e => raise @moondb.DbError::ConnectError("read chunk size: \{e}")
     }
     let size = match size_line {
       // A chunk extension follows a `;`; only the size matters here.
@@ -235,11 +235,11 @@ async fn read_chunked(reader : &@io.Reader) -> Bytes raise @moondb.DbError {
       break
     }
     let chunk = reader.read_exactly(size) catch {
-      e => raise @moondb.ConnectError("read chunk: \{e}")
+      e => raise @moondb.DbError::ConnectError("read chunk: \{e}")
     }
     buf.write_bytesview(chunk)
     let _ = reader.read_exactly(2) catch {
-      e => raise @moondb.ConnectError("read chunk terminator: \{e}")
+      e => raise @moondb.DbError::ConnectError("read chunk terminator: \{e}")
     }
   }
   buf.to_bytes()

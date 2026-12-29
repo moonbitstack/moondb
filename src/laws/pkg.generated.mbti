@@ -4,11 +4,29 @@ package "moonbitstack/moondb/laws"
 // Values
 pub fn can_acquire(Int32, Int32) -> Bool
 
+pub fn comment_frame_len(Int32, Int32) -> Int32
+
+pub fn cursor_batch_take(Int32, Int32) -> Int32
+
+pub fn cursor_watermarks_gap(Int32, Int32) -> Int32
+
+pub fn knob_override_idempotent(Int32, Int32, Bool) -> Int32
+
+pub fn pipeline_pending_count(Int32, Int32) -> Int32
+
+pub fn pool_acquire_preserves_bound(Int32, Int32, Int32) -> Bool
+
 pub fn pool_headroom(Int32, Int32, Int32) -> Int32
+
+pub fn pool_overflow_headroom(Int32, Int32, Int32) -> Int32
 
 pub fn pool_release_preserves_bound(Int32, Int32, Int32) -> Bool
 
 pub fn savepoint_depth(Int32, Int32, Int32) -> Int32
+
+pub fn stmt_cache_evict_preserves_bound(Int32, Int32) -> Bool
+
+pub fn stmt_cache_next_len(Int32, Int32) -> Int32
 
 // Errors
 

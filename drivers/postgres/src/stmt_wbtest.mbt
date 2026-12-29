@@ -33,7 +33,7 @@ async test "offline: prepare parses once and the handle reuses it" {
     })
     let first = conn.prepare("UPDATE t SET n = ?")
     assert_eq(first.sql(), "UPDATE t SET n = ?")
-    first.bind([@moondb.Int(1)])
+    first.bind([@moondb.Value::Int(1)])
     let result = first.execute()
     assert_eq(result.rows_affected, 1L)
     let second = conn.prepare("UPDATE t SET n = ?")
@@ -68,7 +68,7 @@ async test "offline: a statement handle rewrites named parameters and binds by n
     let stmt = conn.prepare("SELECT * FROM hero WHERE id = :id")
     assert_eq(stmt.params(), ["id"])
     let args : Map[String, @moondb.Value] = Map([])
-    args.set("id", @moondb.Int(7))
+    args.set("id", @moondb.Value::Int(7))
     stmt.bind_named(args)
     let rows = stmt.query()
     assert_eq(rows.length(), 1)
@@ -151,7 +151,7 @@ async test "offline: a cursor refuses a non-positive batch" {
     conn.cursor("SELECT 1", batch=0) |> ignore
     ""
   } catch {
-    @moondb.QueryError(m) => m
+    @moondb.DbError::QueryError(m) => m
     _ => "wrong error"
   }
   assert_true(message.contains("positive"))

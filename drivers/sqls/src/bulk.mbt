@@ -16,27 +16,19 @@ priv struct BulkColumn {
 
 ///|
 /// The type a column is written as, inferred from its first non-`NULL` value.
-///
-/// The declaration in `INSERT BULK` is what the server converts from, so it does not have
-/// to be the table's own type: `bigint` for every integer, `nvarchar(max)` for every
-/// string, and the server casts into the destination column. What it must be is *wide
-/// enough*, which is why an integer always travels as eight bytes and a string always as
-/// `(max)` — a later row cannot then overflow a length chosen by an earlier one.
 fn bulk_type_of(value : @moondb.Value) -> Int32 {
   match value {
-    @moondb.Bool(_) => 0x68 // BITN
-    @moondb.Int(_) | @moondb.Int64(_) => 0x26 // INTN
-    @moondb.Double(_) => 0x6D // FLTN
-    @moondb.Blob(_) => 0xA5 // BIGVARBINARY
-    @moondb.Uuid(_) => 0x24 // GUID
-    _ => 0xE7 // NVARCHAR: text, and everything that travels as text
+    @moondb.Value::Bool(_) => 0x68 // BITN
+    @moondb.Value::Int(_) | @moondb.Value::Int64(_) => 0x26 // INTN
+    @moondb.Value::Float(_) | @moondb.Value::Double(_) => 0x6D // FLTN
+    @moondb.Value::Blob(_) => 0xA5 // BIGVARBINARY
+    @moondb.Value::Uuid(_) => 0x24 // GUID
+    _ => 0xE7 // NVARCHAR: text, vector, json, and everything that travels as text
   }
 }
 
 ///|
-/// The T-SQL type name a bulk column is declared with. It pairs with [`bulk_type_of`] and
-/// with the cell encoding below; the three have to agree or the server reads the stream as
-/// a different shape than it was written in.
+/// The T-SQL type name a bulk column is declared with.
 fn bulk_declaration(ty : Int32) -> String {
   if ty == 0x68 {
     "bit"
@@ -54,9 +46,7 @@ fn bulk_declaration(ty : Int32) -> String {
 }
 
 ///|
-/// The type of each column, taken from the first row that has a value in it. A column of
-/// nothing but `NULL`s is declared `nvarchar(max)` and carries `NULL`s, which converts into
-/// any destination column that accepts one.
+/// The type of each column, taken from the first row that has a value in it.
 fn bulk_columns(
   columns : Array[String],
   rows : Array[Array[@moondb.Value]],
@@ -77,21 +67,20 @@ fn bulk_columns(
 }
 
 ///|
-/// One cell in a row token. Unlike an RPC parameter a cell carries no type byte: the column
-/// metadata said what it is, so the cell is a length and its bytes.
+/// One cell in a row token.
 fn put_cell(out : Buffer, ty : Int32, value : @moondb.Value) -> Unit {
   match ty {
     0x26 =>
       match value {
-        @moondb.Int(v) => {
+        @moondb.Value::Int(v) => {
           out.write_byte(b'\x08')
           put_u64(out, v.to_int64())
         }
-        @moondb.Int64(v) => {
+        @moondb.Value::Int64(v) => {
           out.write_byte(b'\x08')
           put_u64(out, v)
         }
-        @moondb.Bool(v) => {
+        @moondb.Value::Bool(v) => {
           out.write_byte(b'\x08')
           put_u64(out, if v { 1L } else { 0L })
         }
@@ -99,7 +88,7 @@ fn put_cell(out : Buffer, ty : Int32, value : @moondb.Value) -> Unit {
       }
     0x68 =>
       match value {
-        @moondb.Bool(v) => {
+        @moondb.Value::Bool(v) => {
           out.write_byte(b'\x01')
           out.write_byte((if v { 1 } else { 0 }).to_byte())
         }
@@ -107,7 +96,11 @@ fn put_cell(out : Buffer, ty : Int32, value : @moondb.Value) -> Unit {
       }
     0x6D =>
       match value {
-        @moondb.Double(v) => {
+        @moondb.Value::Float(v) => {
+          out.write_byte(b'\x08')
+          put_u64(out, v.to_double().reinterpret_as_int64())
+        }
+        @moondb.Value::Double(v) => {
           out.write_byte(b'\x08')
           put_u64(out, v.reinterpret_as_int64())
         }
@@ -115,12 +108,12 @@ fn put_cell(out : Buffer, ty : Int32, value : @moondb.Value) -> Unit {
       }
     0xA5 =>
       match value {
-        @moondb.Blob(v) => plp(out, v)
+        @moondb.Value::Blob(v) => plp(out, v)
         _ => plp_null(out)
       }
     0x24 =>
       match value {
-        @moondb.Uuid(v) => {
+        @moondb.Value::Uuid(v) => {
           out.write_byte(b'\x10')
           out.write_bytesview(v)
         }
@@ -128,19 +121,21 @@ fn put_cell(out : Buffer, ty : Int32, value : @moondb.Value) -> Unit {
       }
     _ =>
       match value {
-        @moondb.Null => plp_null(out)
-        @moondb.Array(_) => plp(out, @utf16.encode(value.json_text()))
-        @moondb.Text(v)
-        | @moondb.Time(v)
-        | @moondb.Numeric(v)
-        | @moondb.Json(v) => plp(out, @utf16.encode(v))
-        @moondb.Blob(v) => plp(out, v)
-        @moondb.Bool(v) =>
+        @moondb.Value::Null => plp_null(out)
+        @moondb.Value::Array(_) | @moondb.Value::Vector(_) =>
+          plp(out, @utf16.encode(value.json_text()))
+        @moondb.Value::Text(v)
+        | @moondb.Value::Time(v)
+        | @moondb.Value::Numeric(v)
+        | @moondb.Value::Json(v) => plp(out, @utf16.encode(v))
+        @moondb.Value::Blob(v) => plp(out, v)
+        @moondb.Value::Bool(v) =>
           plp(out, @utf16.encode(if v { "true" } else { "false" }))
-        @moondb.Int(v) => plp(out, @utf16.encode(v.to_string()))
-        @moondb.Int64(v) => plp(out, @utf16.encode(v.to_string()))
-        @moondb.Double(v) => plp(out, @utf16.encode(v.to_string()))
-        @moondb.Uuid(v) => plp(out, v)
+        @moondb.Value::Int(v) => plp(out, @utf16.encode(v.to_string()))
+        @moondb.Value::Int64(v) => plp(out, @utf16.encode(v.to_string()))
+        @moondb.Value::Float(v) => plp(out, @utf16.encode(v.to_string()))
+        @moondb.Value::Double(v) => plp(out, @utf16.encode(v.to_string()))
+        @moondb.Value::Uuid(v) => plp(out, v)
       }
   }
 }
@@ -197,17 +192,6 @@ fn build_bulk_load(
 ///|
 /// Copy `rows` into `table`, one cell per name in `columns`, and report how many rows the
 /// server took.
-///
-/// The rows travel in the protocol's bulk-load format: `INSERT BULK` declares the shape,
-/// then one message carries the column metadata and every row. Values are bound into that
-/// stream, never spliced into the statement, so a string containing a quote is a string.
-///
-/// ```moonbit nocheck
-/// let copied = conn.bulk_copy("hero", ["id", "name"], [
-///   [@moondb.Int(1), @moondb.Text("Nova")],
-///   [@moondb.Int(2), @moondb.Text("Ivan")],
-/// ])
-/// ```
 pub async fn SqlServerConn::bulk_copy(
   self : SqlServerConn,
   table : String,
@@ -216,11 +200,11 @@ pub async fn SqlServerConn::bulk_copy(
 ) -> Int64 raise @moondb.DbError {
   self.check_open()
   if columns.length() == 0 {
-    raise @moondb.TypeError("bulk_copy needs at least one column")
+    raise @moondb.DbError::TypeError("bulk_copy needs at least one column")
   }
   for i = 0; i < rows.length(); i = i + 1 {
     if rows[i].length() != columns.length() {
-      raise @moondb.TypeError(
+      raise @moondb.DbError::TypeError(
         "row " +
         i.to_string() +
         " has " +
@@ -261,4 +245,105 @@ pub async fn SqlServerConn::bulk_copy(
     None => ()
   }
   response.rows_affected
+}
+
+///|
+/// Chunked `BulkLoadBCP` (`0x07`) writer implementing `@moondb.AsyncBulkIngest`.
+/// Rows are flushed in bounded chunks so arbitrarily large imports never reside
+/// wholly in memory at once.
+pub struct SqlServerBulkIngest {
+  conn : SqlServerConn
+  table : String
+  columns : Array[String]
+  batch_size : Int32
+  mut buffer : Array[Array[@moondb.Value]]
+  mut total : Int64
+  mut closed : Bool
+}
+
+///|
+/// Open a chunked `BulkLoadBCP` ingest session against `table`.
+pub fn SqlServerConn::bulk_ingest(
+  self : SqlServerConn,
+  table : String,
+  columns : Array[String],
+  batch_size~ : Int32 = 1000,
+) -> SqlServerBulkIngest raise @moondb.DbError {
+  self.check_open()
+  if columns.length() == 0 {
+    raise @moondb.DbError::TypeError("bulk_ingest needs at least one column")
+  }
+  if batch_size <= 0 {
+    raise @moondb.DbError::TypeError("bulk_ingest batch_size must be positive")
+  }
+  {
+    conn: self,
+    table,
+    columns,
+    batch_size,
+    buffer: [],
+    total: 0L,
+    closed: false,
+  }
+}
+
+///|
+async fn SqlServerBulkIngest::flush_chunk(
+  self : SqlServerBulkIngest,
+) -> Unit raise @moondb.DbError {
+  if self.buffer.length() == 0 {
+    return
+  }
+  let chunk = self.buffer
+  self.buffer = []
+  let copied = self.conn.bulk_copy(self.table, self.columns, chunk)
+  self.total += copied
+}
+
+///|
+pub impl @moondb.AsyncBulkIngest for SqlServerBulkIngest with fn write_row(
+  self,
+  row,
+) {
+  if self.closed {
+    raise @moondb.DbError::Closed
+  }
+  if row.length() != self.columns.length() {
+    raise @moondb.DbError::TypeError(
+      "row has " +
+      row.length().to_string() +
+      " values for " +
+      self.columns.length().to_string() +
+      " columns",
+    )
+  }
+  self.buffer.push(row)
+  if self.buffer.length() >= self.batch_size {
+    self.flush_chunk()
+  }
+}
+
+///|
+pub impl @moondb.AsyncBulkIngest for SqlServerBulkIngest with fn finish(self) {
+  if self.closed {
+    raise @moondb.DbError::Closed
+  }
+  self.closed = true
+  self.flush_chunk()
+  { rows_affected: self.total, last_insert_id: 0L, }
+}
+
+///|
+pub impl @moondb.AsyncBulkIngest for SqlServerBulkIngest with fn abort(self) {
+  self.closed = true
+  self.buffer = []
+}
+
+///|
+pub extend SqlServerBulkIngest with @moondb.AsyncBulkIngest::{
+  write_row,
+  write_batch,
+  write_columns,
+  finish,
+  abort,
 }

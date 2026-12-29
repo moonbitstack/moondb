@@ -1,3 +1,11 @@
 predicate valid_pool_counts(active : Int, idle : Int, max_conns : Int) {
   max_conns >= 1 && active >= 0 && idle >= 0 && active + idle <= max_conns
 }
+
+predicate valid_cache_state(len : Int, cap : Int) {
+  cap >= 1 && len >= 0 && len <= cap
+}
+
+predicate valid_watermarks(low : Int, high : Int) {
+  low >= 1 && low <= high
+}

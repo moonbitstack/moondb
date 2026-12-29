@@ -3,7 +3,8 @@ package "moonbitstack/moonpostgres"
 
 import {
   "moonbitlang/async/io",
-  "moonbitstack/moondb",
+  "moonbitstack/moondb/exec",
+  "moonbitstack/moondb/spec",
   "moonbitstack/moonnet/tcp",
   "moonbitstack/moontls/tls",
 }
@@ -47,13 +48,15 @@ pub const OID_UUID : Int32 = 2950
 
 pub const OID_VARCHAR : Int32 = 1043
 
-pub fn build_bind(Array[@moondb.Value]) -> Bytes
+pub fn build_bind(Array[@spec.Value]) -> Bytes
 
-pub fn build_bind_named(String, String, Array[@moondb.Value], formats? : Array[Int32]) -> Bytes
+pub fn build_bind_named(String, String, Array[@spec.Value], formats? : Array[Int32]) -> Bytes
 
 pub fn build_cancel_request(Int32, Int32) -> Bytes
 
 pub fn build_close_statement(String) -> Bytes
+
+pub fn build_close_statement_msg(String) -> Bytes
 
 pub fn build_copy_data(Bytes) -> Bytes
 
@@ -93,9 +96,23 @@ pub fn count_placeholders(String) -> Int32
 
 pub fn decode_bytea(String) -> Bytes
 
-pub fn decode_value(Int32, Bool, String) -> @moondb.Value
+pub fn decode_value(Int32, Bool, String, vector_oid? : Int32) -> @spec.Value
 
-pub fn encode_param(@moondb.Value) -> Bytes?
+pub fn decode_vector_binary(Bytes) -> FixedArray[Float] raise @spec.DbError
+
+pub fn decode_vector_text(String) -> FixedArray[Float]?
+
+pub fn encode_param(@spec.Value) -> Bytes?
+
+pub fn encode_pgcopy_cell(@spec.Value) -> Bytes?
+
+pub fn encode_pgcopy_row(Array[@spec.Value]) -> Bytes
+
+pub fn encode_vector_binary(FixedArray[Float]) -> Bytes
+
+pub fn encode_vector_text(FixedArray[Float]) -> String
+
+pub fn format_begin_sql(@spec.TxOptions) -> String
 
 pub fn parse_double(String) -> Double?
 
@@ -105,9 +122,13 @@ pub fn parse_int64(String) -> Int64?
 
 pub fn pg_md5_password(String, String, Bytes) -> String
 
+pub fn pgcopy_header() -> Bytes
+
+pub fn pgcopy_trailer() -> Bytes
+
 pub fn saslprep(String) -> String
 
-pub fn scram_client_final(Bytes, String, String, gs2_header? : String, cbind? : Bytes) -> (String, Bytes) raise @moondb.DbError
+pub fn scram_client_final(Bytes, String, String, gs2_header? : String, cbind? : Bytes) -> (String, Bytes) raise @spec.DbError
 
 pub fn scram_client_proof(Bytes, Bytes) -> Bytes
 
@@ -120,6 +141,12 @@ pub fn utf8_decode(Bytes) -> String
 // Errors
 
 // Types and methods
+pub struct PgBulkIngest {
+  sink : PgCopyIn
+  mut finished : Bool
+}
+pub impl @spec.AsyncBulkIngest for PgBulkIngest
+
 pub struct PgConn {
   stream : PgWire
   host : String
@@ -129,58 +156,65 @@ pub struct PgConn {
   params : Map[String, String]
   mut pid : Int32
   mut secret : Int32
-  statements : Map[String, String]
+  statements : @exec.StmtCache[String]
   described : Map[String, (Array[String], Array[Int32])]
   mut next_stmt : Int32
+  mut vector_oid : Int32
 }
 pub fn PgConn::backend_pid(Self) -> Int32
-pub async fn PgConn::begin(Self) -> Unit raise @moondb.DbError
-pub async fn PgConn::cancel(Self) -> Unit raise @moondb.DbError
-pub fn PgConn::capabilities(Self) -> @moondb.Capabilities
+pub async fn PgConn::begin(Self) -> Unit raise @spec.DbError
+pub async fn PgConn::begin_with(Self, @spec.TxOptions) -> Unit raise @spec.DbError
+pub async fn PgConn::bulk_ingest(Self, String, columns? : Array[String]) -> PgBulkIngest raise @spec.DbError
+pub async fn PgConn::cancel(Self) -> Unit raise @spec.DbError
+pub fn PgConn::capabilities(Self) -> @spec.Capabilities
 pub async fn PgConn::close(Self) -> Unit
-pub async fn PgConn::close_cursor(Self, String) -> Unit raise @moondb.DbError
-pub async fn PgConn::commit(Self) -> Unit raise @moondb.DbError
-pub async fn PgConn::connect(String, Int32, String, String, String, tls? : @tls.Client) -> Self raise @moondb.DbError
-pub async fn PgConn::copy_in(Self, String, Bytes) -> @moondb.ExecResult raise @moondb.DbError
-pub async fn PgConn::copy_in_stream(Self, String) -> PgCopyIn raise @moondb.DbError
-pub async fn PgConn::copy_out(Self, String) -> Bytes raise @moondb.DbError
-pub async fn PgConn::copy_out_stream(Self, String) -> PgCopyOut raise @moondb.DbError
-pub async fn PgConn::cursor(Self, String, batch? : Int32) -> PgCursor raise @moondb.DbError
-pub async fn PgConn::declare_cursor(Self, String, String) -> Unit raise @moondb.DbError
-pub fn PgConn::dialect(Self) -> @moondb.Dialect
-pub async fn PgConn::execute(Self, String, Array[@moondb.Value]) -> @moondb.ExecResult raise @moondb.DbError
-pub async fn PgConn::fetch_cursor(Self, String, Int32) -> Array[@moondb.Row] raise @moondb.DbError
+pub async fn PgConn::close_cursor(Self, String) -> Unit raise @spec.DbError
+pub async fn PgConn::commit(Self) -> Unit raise @spec.DbError
+pub async fn PgConn::connect(String, Int32, String, String, String, tls? : @tls.Client, stmt_cache_capacity? : Int32) -> Self raise @spec.DbError
+pub async fn PgConn::copy_in(Self, String, Bytes) -> @spec.ExecResult raise @spec.DbError
+pub async fn PgConn::copy_in_stream(Self, String) -> PgCopyIn raise @spec.DbError
+pub async fn PgConn::copy_out(Self, String) -> Bytes raise @spec.DbError
+pub async fn PgConn::copy_out_stream(Self, String) -> PgCopyOut raise @spec.DbError
+pub async fn PgConn::cursor(Self, String, batch? : Int32) -> PgCursor raise @spec.DbError
+pub async fn PgConn::declare_cursor(Self, String, String) -> Unit raise @spec.DbError
+pub fn PgConn::dialect(Self) -> @spec.Dialect
+pub async fn PgConn::discover_vector_oid(Self) -> Int32? raise @spec.DbError
+pub async fn PgConn::execute(Self, String, Array[@spec.Value]) -> @spec.ExecResult raise @spec.DbError
+pub async fn PgConn::fetch_cursor(Self, String, Int32) -> Array[@spec.Row] raise @spec.DbError
 pub fn PgConn::is_closed(Self) -> Bool
 pub fn PgConn::is_streaming(Self) -> Bool
-pub async fn PgConn::listen(Self, String) -> Unit raise @moondb.DbError
-pub async fn PgConn::next_notification(Self) -> (String, String) raise @moondb.DbError
-pub async fn PgConn::notify(Self, String, payload? : String) -> Unit raise @moondb.DbError
+pub async fn PgConn::listen(Self, String) -> Unit raise @spec.DbError
+pub async fn PgConn::next_notification(Self) -> (String, String) raise @spec.DbError
+pub async fn PgConn::notify(Self, String, payload? : String) -> Unit raise @spec.DbError
 pub fn PgConn::parameter(Self, String) -> String?
 pub async fn PgConn::ping(Self) -> Bool
-pub async fn PgConn::prepare(Self, String) -> &@moondb.AsyncStmt raise @moondb.DbError
-pub async fn PgConn::prepare_stmt(Self, String, binary? : Bool) -> PgStmt raise @moondb.DbError
-pub async fn PgConn::query(Self, String, Array[@moondb.Value], binary? : Bool) -> Array[@moondb.Row] raise @moondb.DbError
-pub async fn PgConn::query_stream(Self, String, Array[@moondb.Value], binary? : Bool) -> PgRowStream raise @moondb.DbError
-pub async fn PgConn::rollback(Self) -> Unit raise @moondb.DbError
-pub async fn PgConn::unlisten(Self, String) -> Unit raise @moondb.DbError
-pub impl @moondb.AsyncDriver for PgConn
+pub async fn PgConn::prepare(Self, String) -> &@spec.AsyncStmt raise @spec.DbError
+pub async fn PgConn::prepare_stmt(Self, String, binary? : Bool) -> PgStmt raise @spec.DbError
+pub async fn PgConn::query(Self, String, Array[@spec.Value], binary? : Bool) -> Array[@spec.Row] raise @spec.DbError
+pub async fn PgConn::query_stream(Self, String, Array[@spec.Value], binary? : Bool) -> PgRowStream raise @spec.DbError
+pub fn PgConn::register_vector_oid(Self, Int32) -> Unit
+pub async fn PgConn::rollback(Self) -> Unit raise @spec.DbError
+pub fn PgConn::spec(Self) -> @spec.DialectSpec
+pub async fn PgConn::unlisten(Self, String) -> Unit raise @spec.DbError
+pub fn PgConn::vector_oid(Self) -> Int32
+pub impl @spec.AsyncDriver for PgConn
 
 pub struct PgCopyIn {
   conn : PgConn
   mut done : Bool
   mut failed : Bool
 }
-pub async fn PgCopyIn::fail(Self, String) -> Unit raise @moondb.DbError
-pub async fn PgCopyIn::finish(Self) -> @moondb.ExecResult raise @moondb.DbError
-pub async fn PgCopyIn::write_chunk(Self, Bytes) -> Unit raise @moondb.DbError
+pub async fn PgCopyIn::fail(Self, String) -> Unit raise @spec.DbError
+pub async fn PgCopyIn::finish(Self) -> @spec.ExecResult raise @spec.DbError
+pub async fn PgCopyIn::write_chunk(Self, Bytes) -> Unit raise @spec.DbError
 
 pub struct PgCopyOut {
   conn : PgConn
   mut done : Bool
   mut rows : Int64
 }
-pub async fn PgCopyOut::cancel(Self) -> Unit raise @moondb.DbError
-pub async fn PgCopyOut::read_chunk(Self) -> Bytes? raise @moondb.DbError
+pub async fn PgCopyOut::cancel(Self) -> Unit raise @spec.DbError
+pub async fn PgCopyOut::read_chunk(Self) -> Bytes? raise @spec.DbError
 pub fn PgCopyOut::rows(Self) -> Int64
 
 pub struct PgCursor {
@@ -190,8 +224,8 @@ pub struct PgCursor {
   mut exhausted : Bool
   mut closed : Bool
 }
-pub async fn PgCursor::close(Self) -> Unit raise @moondb.DbError
-pub async fn PgCursor::next_batch(Self) -> Array[@moondb.Row] raise @moondb.DbError
+pub async fn PgCursor::close(Self) -> Unit raise @spec.DbError
+pub async fn PgCursor::next_batch(Self) -> Array[@spec.Row] raise @spec.DbError
 
 pub struct PgDriver {
   host : String
@@ -200,7 +234,7 @@ pub struct PgDriver {
   password : String
   database : String
 }
-pub async fn PgDriver::connect(Self) -> PgConn raise @moondb.DbError
+pub async fn PgDriver::connect(Self) -> PgConn raise @spec.DbError
 pub fn PgDriver::new(host~ : String, port? : Int32, user~ : String, password? : String, database~ : String) -> Self
 
 pub struct PgRowStream {
@@ -210,9 +244,9 @@ pub struct PgRowStream {
   formats : Array[Int32]
   mut done : Bool
 }
-pub async fn PgRowStream::close(Self) -> Unit raise @moondb.DbError
-pub async fn PgRowStream::next(Self) -> @moondb.Row? raise @moondb.DbError
-pub impl @moondb.AsyncCursor for PgRowStream
+pub async fn PgRowStream::close(Self) -> Unit raise @spec.DbError
+pub async fn PgRowStream::next(Self) -> @spec.Row? raise @spec.DbError
+pub impl @spec.AsyncCursor for PgRowStream
 
 pub struct PgStmt {
   conn : PgConn
@@ -221,7 +255,7 @@ pub struct PgStmt {
   translated : String
   text : String
   slots : Array[String]
-  mut params : Array[@moondb.Value]
+  mut params : Array[@spec.Value]
   mut closed : Bool
   col_names : Array[String]
   col_oids : Array[Int32]
@@ -237,12 +271,12 @@ pub fn PgWire::tcp(@tcp.Conn) -> Self
 pub async fn PgWire::write(Self, Bytes) -> Unit
 
 // Type aliases
-pub using @moondb {type DbError}
+pub using @spec {type DbError}
 
-pub using @moondb {type ExecResult}
+pub using @spec {type ExecResult}
 
-pub using @moondb {type Row}
+pub using @spec {type Row}
 
-pub using @moondb {type Value}
+pub using @spec {type Value}
 
 // Traits
