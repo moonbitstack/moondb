@@ -3,6 +3,7 @@ package "moonbitstack/moonpostgres"
 
 import {
   "moonbitlang/async/io",
+  "moonbitlang/core/debug",
   "moonbitstack/moondb/exec",
   "moonbitstack/moondb/spec",
   "moonbitstack/moonnet/tcp",
@@ -188,6 +189,7 @@ pub async fn PgConn::next_notification(Self) -> (String, String) raise @spec.DbE
 pub async fn PgConn::notify(Self, String, payload? : String) -> Unit raise @spec.DbError
 pub fn PgConn::parameter(Self, String) -> String?
 pub async fn PgConn::ping(Self) -> Bool
+pub fn PgConn::pipeline(Self) -> PgPipeline
 pub async fn PgConn::prepare(Self, String) -> &@spec.AsyncStmt raise @spec.DbError
 pub async fn PgConn::prepare_stmt(Self, String, binary? : Bool) -> PgStmt raise @spec.DbError
 pub async fn PgConn::query(Self, String, Array[@spec.Value], binary? : Bool) -> Array[@spec.Row] raise @spec.DbError
@@ -237,6 +239,35 @@ pub struct PgDriver {
 pub async fn PgDriver::connect(Self) -> PgConn raise @spec.DbError
 pub fn PgDriver::new(host~ : String, port? : Int32, user~ : String, password? : String, database~ : String) -> Self
 
+pub struct PgPipeline {
+  pending_ops : Array[PipelineOp]
+  in_flight : Array[PipelineOp]
+  completed : Array[PipelineOutcome]
+  mut status : PipelineStatus
+  mut aborted : Bool
+  mut cur_names : Array[String]
+  mut cur_oids : Array[Int32]
+  mut cur_rows : Array[@spec.Row]
+  vector_oid : Int32
+  mut total_queued : Int64
+  mut total_synced : Int64
+}
+pub fn PgPipeline::encode_batch(Self) -> Bytes
+pub fn PgPipeline::feed(Self, Int32, Bytes) -> Array[PipelineOutcome] raise @spec.DbError
+pub async fn PgPipeline::flush(Self, PgConn) -> Unit raise @spec.DbError
+pub fn PgPipeline::in_flight_count(Self) -> Int32
+pub fn PgPipeline::new(vector_oid? : Int32) -> Self
+pub fn PgPipeline::pending(Self) -> Int32
+pub fn PgPipeline::queue_execute(Self, String, Array[@spec.Value]) -> Unit raise @spec.DbError
+pub fn PgPipeline::queue_query(Self, String, Array[@spec.Value]) -> Unit raise @spec.DbError
+pub fn PgPipeline::queue_sync(Self) -> Unit
+pub fn PgPipeline::reset(Self) -> Unit
+pub fn PgPipeline::status(Self) -> PipelineStatus
+pub async fn PgPipeline::sync(Self, PgConn) -> Array[PipelineOutcome] raise @spec.DbError
+pub fn PgPipeline::take_results(Self) -> Array[PipelineOutcome]
+pub fn PgPipeline::total_queued(Self) -> Int64
+pub fn PgPipeline::total_synced(Self) -> Int64
+
 pub struct PgRowStream {
   conn : PgConn
   mut col_names : Array[String]
@@ -269,6 +300,27 @@ pub fn PgWire::pipe(@io.PipeRead, @io.PipeWrite) -> Self
 pub async fn PgWire::read_exactly(Self, Int32) -> Bytes
 pub fn PgWire::tcp(@tcp.Conn) -> Self
 pub async fn PgWire::write(Self, Bytes) -> Unit
+
+pub enum PipelineOp {
+  Query(String, Array[@spec.Value])
+  Execute(String, Array[@spec.Value])
+  Sync
+}
+
+pub enum PipelineOutcome {
+  Rows(Array[@spec.Row], String)
+  Exec(@spec.ExecResult)
+  Error(@spec.DbError)
+  Skipped
+}
+
+#derive(Eq, @debug.Debug)
+pub enum PipelineStatus {
+  Idle
+  Queued
+  Syncing
+  Aborted
+}
 
 // Type aliases
 pub using @spec {type DbError}

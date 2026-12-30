@@ -3,6 +3,7 @@ package "moonbitstack/moonchdb"
 
 import {
   "moonbitlang/core/buffer",
+  "moonbitlang/core/debug",
   "moonbitstack/moondb/spec",
 }
 
@@ -11,6 +12,68 @@ import {
 // Errors
 
 // Types and methods
+pub struct ChdbConfig {
+  path : String?
+  database : String
+  format : ChdbFormat
+  settings : Array[(String, String)]
+}
+pub fn ChdbConfig::memory(database? : String, settings? : Array[(String, String)]) -> Self
+pub fn ChdbConfig::new(path? : String, database? : String, format? : ChdbFormat, settings? : Array[(String, String)]) -> Self
+
+pub struct ChdbConn {
+  config : ChdbConfig
+  session : &ChdbSession
+  mut query_id : String?
+  settings : Array[(String, String)]
+  mut closed : Bool
+  mut in_transaction : Bool
+}
+pub fn ChdbConn::begin(Self) -> Unit raise @spec.DbError
+pub fn ChdbConn::capabilities(Self) -> @spec.Capabilities
+pub fn ChdbConn::clear_settings(Self) -> Unit
+pub fn ChdbConn::close(Self) -> Unit
+pub fn ChdbConn::commit(Self) -> Unit raise @spec.DbError
+pub fn ChdbConn::database(Self) -> String
+pub fn ChdbConn::dialect(Self) -> @spec.Dialect
+pub fn ChdbConn::execute(Self, String, Array[@spec.Value]) -> @spec.ExecResult raise @spec.DbError
+pub fn ChdbConn::in_transaction(Self) -> Bool
+pub fn ChdbConn::new(&ChdbSession, config? : ChdbConfig, query_id? : String) -> Self
+pub fn ChdbConn::ping(Self) -> Bool
+pub async fn ChdbConn::prepare(Self, String) -> &@spec.AsyncStmt raise @spec.DbError
+pub fn ChdbConn::query(Self, String, Array[@spec.Value]) -> Array[@spec.Row] raise @spec.DbError
+pub fn ChdbConn::query_id(Self) -> String?
+pub fn ChdbConn::query_raw(Self, String, format? : ChdbFormat) -> ChdbResponse raise @spec.DbError
+pub async fn ChdbConn::query_stream(Self, String, Array[@spec.Value]) -> &@spec.AsyncCursor raise @spec.DbError
+pub fn ChdbConn::rollback(Self) -> Unit raise @spec.DbError
+pub fn ChdbConn::set_query_id(Self, String?) -> Unit
+pub fn ChdbConn::set_setting(Self, String, String) -> Unit
+pub fn ChdbConn::settings(Self) -> Array[(String, String)]
+pub fn ChdbConn::spec(Self) -> @spec.DialectSpec
+pub impl @spec.AsyncDriver for ChdbConn
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ChdbFormat {
+  RowBinaryWithNamesAndTypes
+  RowBinary
+  JsonEachRow
+  Csv
+  Native
+  Custom(String)
+}
+pub fn ChdbFormat::to_string(Self) -> String
+
+pub struct ChdbResponse {
+  bytes : Bytes
+  rows_read : Int64
+  rows_written : Int64
+  bytes_read : Int64
+  elapsed_secs : Double
+  error : String?
+}
+pub fn ChdbResponse::err(String) -> Self
+pub fn ChdbResponse::ok(Bytes, rows_read? : Int64, rows_written? : Int64, bytes_read? : Int64, elapsed_secs? : Double) -> Self
+
 pub struct ClickHouseBulkIngest {
   conn : ClickHouseConn
   table : String
@@ -66,3 +129,7 @@ pub impl @spec.AsyncDriver for ClickHouseConn
 // Type aliases
 
 // Traits
+pub(open) trait ChdbSession {
+  fn query_raw(Self, String, String, Array[(String, Bytes)]) -> ChdbResponse raise @spec.DbError
+  fn close(Self) -> Unit
+}
