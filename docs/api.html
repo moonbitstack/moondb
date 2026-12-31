@@ -39,10 +39,10 @@
 <a href="#blocking">blocking<span class="n">32</span></a>
 <a href="#conformance">conformance<span class="n">13</span></a>
 <a href="#moonsqlite">moonsqlite<span class="n">55</span></a>
-<a href="#moonpostgres">moonpostgres<span class="n">126</span></a>
+<a href="#moonpostgres">moonpostgres<span class="n">146</span></a>
 <a href="#moonmysql">moonmysql<span class="n">78</span></a>
 <a href="#moonmysql-client">client<span class="n">40</span></a>
-<a href="#moonchdb">moonchdb<span class="n">30</span></a>
+<a href="#moonchdb">moonchdb<span class="n">61</span></a>
 <a href="#moonckdb">moonckdb<span class="n">37</span></a>
 <a href="#moontidb">moontidb<span class="n">57</span></a>
 <a href="#moonduckdb">moonduckdb<span class="n">41</span></a>
@@ -53,7 +53,7 @@
         <section class="hero" style="padding-top:var(--s5)">
           <p class="folio">API · generated</p>
           <h1 style="font-size:clamp(30px,4vw,46px)">The interface</h1>
-          <p class="lede">610 declarations across 14 packages — the contract and the three drivers that ratify it — read out of <code class="inline">pkg.generated.mbti</code> and described from the <code class="inline">///</code> docs in the sources.</p>
+          <p class="lede">661 declarations across 14 packages — the contract and the three drivers that ratify it — read out of <code class="inline">pkg.generated.mbti</code> and described from the <code class="inline">///</code> docs in the sources.</p>
         </section>
 <section class="section first" id="moondb">
 <p class="folio">moonbitstack/moondb</p>
@@ -306,7 +306,7 @@ assert_eq(report.failures(), [])
 <section class="section" id="moonpostgres">
 <p class="folio">moonbitstack/moonpostgres</p>
 <h2>moonpostgres</h2>
-<h3>Types <span class="count">9</span></h3>
+<h3>Types <span class="count">13</span></h3>
 <div class="entry"><pre class="signature">pub struct PgBulkIngest {
   sink : PgCopyIn
   mut finished : Bool
@@ -349,6 +349,19 @@ assert_eq(report.failures(), [])
   password : String
   database : String
 }</pre><div class="doc"><p>The parameters needed to reach a PostgreSQL backend — a connection descriptor, not a connection. <code class="inline">connect</code>(PgDriver::connect) opens the live <code class="inline">PgConn</code>.</p></div></div>
+<div class="entry"><pre class="signature">pub struct PgPipeline {
+  pending_ops : Array[PipelineOp]
+  in_flight : Array[PipelineOp]
+  completed : Array[PipelineOutcome]
+  mut status : PipelineStatus
+  mut aborted : Bool
+  mut cur_names : Array[String]
+  mut cur_oids : Array[Int32]
+  mut cur_rows : Array[@spec.Row]
+  vector_oid : Int32
+  mut total_queued : Int64
+  mut total_synced : Int64
+}</pre><div class="doc"><p>Pure PostgreSQL v3 extended-query pipeline state machine.</p></div></div>
 <div class="entry"><pre class="signature">pub struct PgRowStream {
   conn : PgConn
   mut col_names : Array[String]
@@ -371,7 +384,24 @@ assert_eq(report.failures(), [])
   binary : Bool
 }</pre><div class="doc"><p>A statement PostgreSQL prepares once, on the server, and runs many times.</p></div></div>
 <div class="entry"><pre class="signature">type PgWire</pre><div class="doc"><p>The byte channel a connection speaks the PostgreSQL v3 protocol over.</p><p>A real connection uses a socket — plain, or a TLS session layered on one. The protocol code above it, though, only ever needs three things: read exactly <em>n</em> bytes, write these bytes, close. Pulling that out of <code class="inline">PgConn</code> is what lets the state machine (statement sequencing, the streaming guard, error draining, COPY, notifications) be tested against a scripted peer with no machine and no server behind it: <code class="inline">pipe</code>(PgWire::pipe) hands it one end of an in-memory pipe pair and the test plays the server on the other.</p><p>It is an enum rather than a trait object because the two transports have different concrete types already (<code class="inline">@tcp.Conn</code>, <code class="inline">@io.PipeRead</code> + <code class="inline">@io.PipeWrite</code>) and a closed set keeps the dispatch a match with no allocation.</p></div></div>
-<h3>Functions &amp; methods <span class="count">117</span></h3>
+<div class="entry"><pre class="signature">pub enum PipelineOp {
+  Query(String, Array[@spec.Value])
+  Execute(String, Array[@spec.Value])
+  Sync
+}</pre><div class="doc"><p>One queued item inside a <code class="inline">PgPipeline</code>.</p></div></div>
+<div class="entry"><pre class="signature">pub enum PipelineOutcome {
+  Rows(Array[@spec.Row], String)
+  Exec(@spec.ExecResult)
+  Error(@spec.DbError)
+  Skipped
+}</pre><div class="doc"><p>Decoded outcome for a single queued <code class="inline">Query</code> or <code class="inline">Execute</code> in FIFO order.</p></div></div>
+<div class="entry"><pre class="signature">pub enum PipelineStatus {
+  Idle
+  Queued
+  Syncing
+  Aborted
+}</pre></div>
+<h3>Functions &amp; methods <span class="count">133</span></h3>
 <div class="entry"><pre class="signature">pub fn build_bind(Array[@spec.Value]) -&gt; Bytes</pre><div class="doc"><p>Bind ('B'): bind <code class="inline">params</code> (all text format) to the unnamed statement, producing the unnamed portal, and request all result columns in text format.</p></div></div>
 <div class="entry"><pre class="signature">pub fn build_bind_named(String, String, Array[@spec.Value], formats? : Array[Int32]) -&gt; Bytes</pre><div class="doc"><p>Bind ('B') <code class="inline">params</code> to a named (or unnamed) prepared statement, producing a named (or unnamed) portal. Parameters always go as text; <code class="inline">formats</code> says, one entry per result column, whether that column comes back in binary (<code class="inline">1</code>) or text (<code class="inline">0</code>). An empty <code class="inline">formats</code> is the protocol's own spelling of "all text".</p></div></div>
 <div class="entry"><pre class="signature">pub fn build_cancel_request(Int32, Int32) -&gt; Bytes</pre><div class="doc"><p>CancelRequest: Int32 length <code class="inline">16</code>, Int32 request code <code class="inline">80877102</code>, then the backend process id and secret key from <code class="inline">BackendKeyData</code>. Sent on a <em>new</em> connection to ask the server to cancel the query running on the old one.</p></div></div>
@@ -455,6 +485,7 @@ assert_eq(report.failures(), [])
 <div class="entry"><pre class="signature">pub async fn PgConn::notify(Self, String, payload? : String) -&gt; Unit raise @spec.DbError</pre><div class="doc"><p>Send a notification on <code class="inline">channel</code>, optionally carrying <code class="inline">payload</code>.</p></div></div>
 <div class="entry"><pre class="signature">pub fn PgConn::parameter(Self, String) -&gt; String?</pre></div>
 <div class="entry"><pre class="signature">pub async fn PgConn::ping(Self) -&gt; Bool</pre><div class="doc"><p><code class="inline">@moondb.AsyncDriver</code>'s <code class="inline">ping</code>, callable on the value directly.</p></div></div>
+<div class="entry"><pre class="signature">pub fn PgConn::pipeline(Self) -&gt; PgPipeline</pre><div class="doc"><p>Create a new <code class="inline">PgPipeline</code> configured with this connection's discovered <code class="inline">pgvector</code> OID.</p></div></div>
 <div class="entry"><pre class="signature">pub async fn PgConn::prepare(Self, String) -&gt; &amp;@spec.AsyncStmt raise @spec.DbError</pre><div class="doc"><p><code class="inline">@moondb.AsyncDriver</code>'s <code class="inline">prepare</code>, callable on the value directly.</p></div></div>
 <div class="entry"><pre class="signature">pub async fn PgConn::prepare_stmt(Self, String, binary? : Bool) -&gt; PgStmt raise @spec.DbError</pre><div class="doc"><p>Parse <code class="inline">sql</code> on the server (or reuse the cached statement with the same text) and return the handle.</p></div></div>
 <div class="entry"><pre class="signature">pub async fn PgConn::query(Self, String, Array[@spec.Value], binary? : Bool) -&gt; Array[@spec.Row] raise @spec.DbError</pre><div class="doc"><p>Run a row-returning statement and materialise every row.</p></div></div>
@@ -476,6 +507,21 @@ assert_eq(report.failures(), [])
 <div class="entry"><pre class="signature">pub async fn PgCursor::next_batch(Self) -&gt; Array[@spec.Row] raise @spec.DbError</pre><div class="doc"><p>The next batch of rows, in order. An empty array means the cursor is exhausted.</p></div></div>
 <div class="entry"><pre class="signature">pub async fn PgDriver::connect(Self) -&gt; PgConn raise @spec.DbError</pre><div class="doc"><p>Open the connection this descriptor points at.</p></div></div>
 <div class="entry"><pre class="signature">pub fn PgDriver::new(host~ : String, port? : Int32, user~ : String, password? : String, database~ : String) -&gt; Self</pre><div class="doc"><p>Build a connection descriptor.</p></div></div>
+<div class="entry"><pre class="signature">pub fn PgPipeline::encode_batch(Self) -&gt; Bytes</pre><div class="doc"><p>Drain all pending operations into <code class="inline">in_flight</code> and encode them into a single contiguous PostgreSQL v3 wire buffer.</p></div></div>
+<div class="entry"><pre class="signature">pub fn PgPipeline::feed(Self, Int32, Bytes) -&gt; Array[PipelineOutcome] raise @spec.DbError</pre><div class="doc"><p>Feed one backend message <code class="inline">(tag, payload)</code> and return finalized outcomes.</p></div></div>
+<div class="entry"><pre class="signature">pub async fn PgPipeline::flush(Self, PgConn) -&gt; Unit raise @spec.DbError</pre><div class="doc"><p>Encode and write all pending pipeline operations without waiting for replies.</p></div></div>
+<div class="entry"><pre class="signature">pub fn PgPipeline::in_flight_count(Self) -&gt; Int32</pre></div>
+<div class="entry"><pre class="signature">pub fn PgPipeline::new(vector_oid? : Int32) -&gt; Self</pre><div class="doc"><p>Create a new empty pipeline in the <code class="inline">Idle</code> state.</p></div></div>
+<div class="entry"><pre class="signature">pub fn PgPipeline::pending(Self) -&gt; Int32</pre></div>
+<div class="entry"><pre class="signature">pub fn PgPipeline::queue_execute(Self, String, Array[@spec.Value]) -&gt; Unit raise @spec.DbError</pre><div class="doc"><p>Queue a parameterized non-row statement that reports <code class="inline">ExecResult</code>.</p></div></div>
+<div class="entry"><pre class="signature">pub fn PgPipeline::queue_query(Self, String, Array[@spec.Value]) -&gt; Unit raise @spec.DbError</pre><div class="doc"><p>Queue a parameterized query that collects rows and its command tag.</p></div></div>
+<div class="entry"><pre class="signature">pub fn PgPipeline::queue_sync(Self) -&gt; Unit</pre><div class="doc"><p>Queue an explicit <code class="inline">Sync</code> barrier (<code class="inline">'S'</code>) to delimit an error-recovery window.</p></div></div>
+<div class="entry"><pre class="signature">pub fn PgPipeline::reset(Self) -&gt; Unit</pre><div class="doc"><p>Reset all queued, in-flight, and completed state back to <code class="inline">Idle</code>.</p></div></div>
+<div class="entry"><pre class="signature">pub fn PgPipeline::status(Self) -&gt; PipelineStatus</pre></div>
+<div class="entry"><pre class="signature">pub async fn PgPipeline::sync(Self, PgConn) -&gt; Array[PipelineOutcome] raise @spec.DbError</pre><div class="doc"><p>Queue a trailing <code class="inline">Sync</code> (when needed), flush to <code class="inline">conn</code>, and drain replies.</p></div></div>
+<div class="entry"><pre class="signature">pub fn PgPipeline::take_results(Self) -&gt; Array[PipelineOutcome]</pre><div class="doc"><p>Return and clear all accumulated outcomes in FIFO order.</p></div></div>
+<div class="entry"><pre class="signature">pub fn PgPipeline::total_queued(Self) -&gt; Int64</pre></div>
+<div class="entry"><pre class="signature">pub fn PgPipeline::total_synced(Self) -&gt; Int64</pre></div>
 <div class="entry"><pre class="signature">pub async fn PgRowStream::close(Self) -&gt; Unit raise @spec.DbError</pre><div class="doc"><p>Abandon the stream early, draining any unread response to ReadyForQuery.</p></div></div>
 <div class="entry"><pre class="signature">pub async fn PgRowStream::next(Self) -&gt; @spec.Row? raise @spec.DbError</pre><div class="doc"><p>The next row, or <code class="inline">None</code> once the result is exhausted.</p></div></div>
 <div class="entry"><pre class="signature">pub fn PgWire::close(Self) -&gt; Unit</pre><div class="doc"><p>Close the channel. Idempotent at the transport level, so a double close after a failed handshake is harmless.</p></div></div>
@@ -696,7 +742,41 @@ assert_eq(report.failures(), [])
 <section class="section" id="moonchdb">
 <p class="folio">moonbitstack/moonchdb</p>
 <h2>moonchdb</h2>
-<h3>Types <span class="count">2</span></h3>
+<h3>Types <span class="count">7</span></h3>
+<div class="entry"><pre class="signature">pub struct ChdbConfig {
+  path : String?
+  database : String
+  format : ChdbFormat
+  settings : Array[(String, String)]
+}</pre><div class="doc"><p>Configuration for opening or wrapping an embedded chDB session.</p></div></div>
+<div class="entry"><pre class="signature">pub struct ChdbConn {
+  config : ChdbConfig
+  session : &amp;ChdbSession
+  mut query_id : String?
+  settings : Array[(String, String)]
+  mut closed : Bool
+  mut in_transaction : Bool
+}</pre><div class="doc"><p>Embedded ClickHouse connection backed by any <code class="inline">ChdbSession</code>.</p></div></div>
+<div class="entry"><pre class="signature">pub(all) enum ChdbFormat {
+  RowBinaryWithNamesAndTypes
+  RowBinary
+  JsonEachRow
+  Csv
+  Native
+  Custom(String)
+}</pre></div>
+<div class="entry"><pre class="signature">pub struct ChdbResponse {
+  bytes : Bytes
+  rows_read : Int64
+  rows_written : Int64
+  bytes_read : Int64
+  elapsed_secs : Double
+  error : String?
+}</pre><div class="doc"><p>Result payload returned by a single <code class="inline">ChdbSession::query_raw</code> invocation.</p></div></div>
+<div class="entry"><pre class="signature">pub(open) trait ChdbSession {
+  fn query_raw(Self, String, String, Array[(String, Bytes)]) -&gt; ChdbResponse raise @spec.DbError
+  fn close(Self) -&gt; Unit
+}</pre><div class="doc"><p>Open session contract for embedded ClickHouse (chDB) backends.</p><p>Implement this trait on a C-FFI handle wrapping <code class="inline">libchdb</code> (native target), a Wasm/JS worker adapter, or a pure test double.</p></div></div>
 <div class="entry"><pre class="signature">pub struct ClickHouseBulkIngest {
   conn : ClickHouseConn
   table : String
@@ -717,7 +797,33 @@ assert_eq(report.failures(), [])
   mut closed : Bool
   mut in_transaction : Bool
 }</pre><div class="doc"><p>A ClickHouse server, reached over its HTTP interface.</p><p>Every statement is one HTTP request on its own connection, which is what the interface itself is: stateless, one query in the body, its parameters in the URL. Nothing is held open between calls, so a connection can be shared by any number of tasks without a lock, and a <code class="inline">close</code> is bookkeeping rather than a round trip.</p><p>The driver asks for <code class="inline">RowBinaryWithNamesAndTypes</code>, so a column value crosses the wire in its own bytes rather than as the text the server would print, and reads the count of written rows back from the <code class="inline">X-ClickHouse-Summary</code> header.</p></div></div>
-<h3>Functions &amp; methods <span class="count">28</span></h3>
+<h3>Functions &amp; methods <span class="count">54</span></h3>
+<div class="entry"><pre class="signature">pub fn ChdbConfig::memory(database? : String, settings? : Array[(String, String)]) -&gt; Self</pre><div class="doc"><p>Build an in-memory chDB configuration.</p></div></div>
+<div class="entry"><pre class="signature">pub fn ChdbConfig::new(path? : String, database? : String, format? : ChdbFormat, settings? : Array[(String, String)]) -&gt; Self</pre><div class="doc"><p>Build a configuration targeting an on-disk or in-memory chDB directory.</p></div></div>
+<div class="entry"><pre class="signature">pub fn ChdbConn::begin(Self) -&gt; Unit raise @spec.DbError</pre></div>
+<div class="entry"><pre class="signature">pub fn ChdbConn::capabilities(Self) -&gt; @spec.Capabilities</pre><div class="doc"><p><code class="inline">@moondb.AsyncDriver</code>'s <code class="inline">capabilities</code>, callable on the value directly.</p></div></div>
+<div class="entry"><pre class="signature">pub fn ChdbConn::clear_settings(Self) -&gt; Unit</pre></div>
+<div class="entry"><pre class="signature">pub fn ChdbConn::close(Self) -&gt; Unit</pre></div>
+<div class="entry"><pre class="signature">pub fn ChdbConn::commit(Self) -&gt; Unit raise @spec.DbError</pre></div>
+<div class="entry"><pre class="signature">pub fn ChdbConn::database(Self) -&gt; String</pre></div>
+<div class="entry"><pre class="signature">pub fn ChdbConn::dialect(Self) -&gt; @spec.Dialect</pre><div class="doc"><p><code class="inline">@moondb.AsyncDriver</code>'s <code class="inline">dialect</code>, callable on the value directly.</p></div></div>
+<div class="entry"><pre class="signature">pub fn ChdbConn::execute(Self, String, Array[@spec.Value]) -&gt; @spec.ExecResult raise @spec.DbError</pre><div class="doc"><p>Run a non-row statement and return reported rows written.</p></div></div>
+<div class="entry"><pre class="signature">pub fn ChdbConn::in_transaction(Self) -&gt; Bool</pre></div>
+<div class="entry"><pre class="signature">pub fn ChdbConn::new(&amp;ChdbSession, config? : ChdbConfig, query_id? : String) -&gt; Self</pre><div class="doc"><p>Wrap an injectable <code class="inline">ChdbSession</code> as a <code class="inline">ChdbConn</code>.</p></div></div>
+<div class="entry"><pre class="signature">pub fn ChdbConn::ping(Self) -&gt; Bool</pre></div>
+<div class="entry"><pre class="signature">pub async fn ChdbConn::prepare(Self, String) -&gt; &amp;@spec.AsyncStmt raise @spec.DbError</pre><div class="doc"><p><code class="inline">@moondb.AsyncDriver</code>'s <code class="inline">prepare</code>, callable on the value directly.</p></div></div>
+<div class="entry"><pre class="signature">pub fn ChdbConn::query(Self, String, Array[@spec.Value]) -&gt; Array[@spec.Row] raise @spec.DbError</pre><div class="doc"><p>Run a row-returning statement and decode <code class="inline">RowBinaryWithNamesAndTypes</code>.</p></div></div>
+<div class="entry"><pre class="signature">pub fn ChdbConn::query_id(Self) -&gt; String?</pre></div>
+<div class="entry"><pre class="signature">pub fn ChdbConn::query_raw(Self, String, format? : ChdbFormat) -&gt; ChdbResponse raise @spec.DbError</pre><div class="doc"><p>Run a raw query against the underlying session using <code class="inline">format</code>.</p></div></div>
+<div class="entry"><pre class="signature">pub async fn ChdbConn::query_stream(Self, String, Array[@spec.Value]) -&gt; &amp;@spec.AsyncCursor raise @spec.DbError</pre><div class="doc"><p><code class="inline">@moondb.AsyncDriver</code>'s <code class="inline">query_stream</code>, callable on the value directly.</p></div></div>
+<div class="entry"><pre class="signature">pub fn ChdbConn::rollback(Self) -&gt; Unit raise @spec.DbError</pre></div>
+<div class="entry"><pre class="signature">pub fn ChdbConn::set_query_id(Self, String?) -&gt; Unit</pre></div>
+<div class="entry"><pre class="signature">pub fn ChdbConn::set_setting(Self, String, String) -&gt; Unit</pre></div>
+<div class="entry"><pre class="signature">pub fn ChdbConn::settings(Self) -&gt; Array[(String, String)]</pre></div>
+<div class="entry"><pre class="signature">pub fn ChdbConn::spec(Self) -&gt; @spec.DialectSpec</pre><div class="doc"><p><code class="inline">@moondb.AsyncDriver</code>'s <code class="inline">spec</code>, callable on the value directly.</p></div></div>
+<div class="entry"><pre class="signature">pub fn ChdbFormat::to_string(Self) -&gt; String</pre><div class="doc"><p>Render the ClickHouse format name string.</p></div></div>
+<div class="entry"><pre class="signature">pub fn ChdbResponse::err(String) -&gt; Self</pre><div class="doc"><p>Build a failed <code class="inline">ChdbResponse</code> carrying an engine exception message.</p></div></div>
+<div class="entry"><pre class="signature">pub fn ChdbResponse::ok(Bytes, rows_read? : Int64, rows_written? : Int64, bytes_read? : Int64, elapsed_secs? : Double) -&gt; Self</pre><div class="doc"><p>Build a successful <code class="inline">ChdbResponse</code>.</p></div></div>
 <div class="entry"><pre class="signature">pub async fn ClickHouseBulkIngest::abort(Self) -&gt; Unit</pre><div class="doc"><p><code class="inline">@moondb.AsyncBulkIngest</code>'s <code class="inline">abort</code>, callable on the value directly.</p></div></div>
 <div class="entry"><pre class="signature">pub async fn ClickHouseBulkIngest::finish(Self) -&gt; @spec.ExecResult raise @spec.DbError</pre><div class="doc"><p><code class="inline">@moondb.AsyncBulkIngest</code>'s <code class="inline">finish</code>, callable on the value directly.</p></div></div>
 <div class="entry"><pre class="signature">pub fn ClickHouseBulkIngest::payload(Self) -&gt; Bytes</pre></div>
